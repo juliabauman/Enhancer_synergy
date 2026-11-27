@@ -82,13 +82,15 @@ get_config <- function() {
       "TTCATCGC","TGTGTATG","AGGTAATA","TGTTTGCC","TATCCGGG","TAGTTTCC","CTAAGGGA",
       "GTCATATG","AGGATTAA","GAAATTAG","ACGGACTC"),
 
-    # Per-sublib knee detection, used to flag suspected multiplets
+    # Multiplet trim: in each sublib, remove the top ceil(multiplet_top_frac * k)
+    # cells by UMI count, where k is that sublib's knee rank. The knee only sets
+    # HOW MANY cells are trimmed; the trimmed cells are always the highest-UMI ones.
     knee_window      = 1000,
     knee_min_rank    = 5000,
     knee_max_rank    = 60000,
     knee_pre_frac    = 0.25,
     knee_min_umi_pre = 25,
-    multiplet_top_frac = 0.001,   # trim top 0.1% (of below-knee cells) per sublib
+    multiplet_top_frac = 0.001,
 
     # Global cell-rank cutoff on the combined knee plot
     final_cell_thresh = 120000L
@@ -313,8 +315,8 @@ main <- function(cfg) {
     drop_na(sublib)
 
   # ---- Per-sublib multiplet trim -----------------------------------------
-  # Within each sublib, of the cells ranked above the knee, remove the top
-  # multiplet_top_frac by UMI count as suspected multiplets.
+  # Per sublib: find knee rank k, then flag the top ceil(multiplet_top_frac * k)
+  # cells by UMI count as suspected multiplets.
   knee_ranks <- sapply(wells, function(sl) {
     tc <- cdna_summ$total_count[cdna_summ$sublib == sl]
     if (!length(tc)) return(0L)
