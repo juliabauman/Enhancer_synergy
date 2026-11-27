@@ -82,9 +82,9 @@ get_config <- function() {
       "TTCATCGC","TGTGTATG","AGGTAATA","TGTTTGCC","TATCCGGG","TAGTTTCC","CTAAGGGA",
       "GTCATATG","AGGATTAA","GAAATTAG","ACGGACTC"),
 
-    # Multiplet trim: in each sublib, remove the top ceil(multiplet_top_frac * k)
-    # cells by UMI count, where k is that sublib's knee rank. The knee only sets
-    # HOW MANY cells are trimmed; the trimmed cells are always the highest-UMI ones.
+    # Potential multiplet trim: in each sublib, remove the top ceil(multiplet_top_frac * k)
+    # cells by UMI count, where k is that sublib's knee rank. Sublibs can really differ by
+    # depth so better to do this per-SL than globally.
     knee_window      = 1000,
     knee_min_rank    = 5000,
     knee_max_rank    = 60000,
@@ -115,8 +115,7 @@ read_config_file <- function(path) {
   else yaml::read_yaml(path)
 }
 
-# Check home_path is set and make HOME_/CODE_RELATIVE_KEYS absolute.
-# code_dir is the directory holding this script (and reference/).
+# Check home_path is set and make HOME_/CODE_RELATIVE_KEYS absolute. code_dir is the directory holding this script (and reference/).
 finalize_config <- function(cfg, code_dir) {
   if (is.null(cfg$home_path) || !nzchar(cfg$home_path))
     stop("home_path is not set. Put it in config.yaml or pass --home-path.")
@@ -169,13 +168,13 @@ build_gene_mapping <- function(targ_genes, cache_rds = NULL, save_rds = NULL) {
   list(gene_mapping = gene_mapping, gene_to_ensembl = gene_to_ensembl)
 }
 
-# Write matrix.mtx / features.tsv / barcodes.tsv for the given cells.
+# Write matrix.mtx / features.tsv / barcodes.tsv for the given cells
 # Returns the feature names and cell barcodes in matrix order.
 write_input_files <- function(input_file, output_dir, cell_filter, gene_to_ensembl,
                               guide_pattern) {
 
-  # TSS guides are named [gene]_# in the raw counts; rename to [gene]_TSS# so
-  # they match grna_target_data_frame_sceptre.csv and are classified as guides
+  # TSS guides are named [gene]_# in the raw counts, rename to [gene]_TSS# so
+  # they match grna_target_data_frame_sceptre & are classified as guides
   is_tss <- grepl("^[A-Za-z0-9]+_[0-9]+$", input_file$gene)
   input_file$gene[is_tss] <- sub("_([0-9]+)$", "_TSS\\1", input_file$gene[is_tss])
 
@@ -183,7 +182,7 @@ write_input_files <- function(input_file, output_dir, cell_filter, gene_to_ensem
     filter(cell %in% cell_filter) %>%
     filter(!grepl("No match found|No spacer found", gene))
 
-  # Genes -> Ensembl IDs; guide names kept as-is
+  # Genes -> Ensembl IDs
   is_gene <- !grepl(guide_pattern, df_filtered$gene)
   ens <- gene_to_ensembl[df_filtered$gene[is_gene]]
   df_filtered$gene[is_gene] <- ifelse(is.na(ens), df_filtered$gene[is_gene], ens)
