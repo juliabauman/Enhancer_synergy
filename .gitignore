@@ -7,3 +7,6 @@
 *.RDS
 *.pdf
 config.yaml
+
+# small reference inputs shipped with the code
+!*/reference/*

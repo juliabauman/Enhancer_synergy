@@ -21,11 +21,14 @@ suppressPackageStartupMessages({
 
 # Built-in defaults. Machine-specific paths are NOT set here: they come from a
 # YAML config (see config.example.yaml) and/or command-line flags.
-# Keys in HOME_RELATIVE_KEYS may be relative paths; they resolve against
-# home_path. The input table names (cdna_data_file, guides_file,
-# input_counts_file) resolve against input_dir.
-HOME_RELATIVE_KEYS <- c("input_dir", "output_dir", "plot_dir", "design_file",
-                        "grna_targets_file", "gene_to_ensembl_rds")
+# Relative paths resolve as follows:
+#   HOME_RELATIVE_KEYS  -> against home_path (the run's data directory)
+#   CODE_RELATIVE_KEYS  -> against this script's directory (reference/ files
+#                          shipped with the repo)
+#   input table names (cdna_data_file, guides_file, input_counts_file)
+#                       -> against input_dir
+HOME_RELATIVE_KEYS <- c("input_dir", "output_dir", "plot_dir")
+CODE_RELATIVE_KEYS <- c("design_file", "grna_targets_file", "gene_to_ensembl_rds")
 
 get_config <- function() {
 
@@ -38,13 +41,13 @@ get_config <- function() {
     cdna_data_file    = "combined_cDNA_counts.tsv",   # cell / gene / count (cDNA only)
     guides_file       = "guide_counts.txt",           # gRNA_name / cell / count
     input_counts_file = "guide_cDNA_counts.tsv",      # cell / gene / count (guides + cDNA)
-    grna_targets_file = "grna_target_data_frame_sceptre.csv",
+    grna_targets_file = file.path("reference", "grna_target_data_frame_sceptre.csv"),
 
     # Experimental design CSV (barcode,barcode_type,label). 'sublib' rows map the
     # index barcode (cell bc field 4) to a sublibrary and double as the
     # expected-barcode list (unlisted -> cell dropped); 'bio_rep' rows map the RT
     # barcode (field 1) to a biological replicate.
-    design_file = "design.csv",
+    design_file = file.path("reference", "design.csv"),
     sublib_bc_field = 4,
     rt_bc_field = 1,
 
@@ -53,9 +56,9 @@ get_config <- function() {
                    'CTSL','DDIT4','EIF2A','FN1','HHEX','IARS2','KHDRBS1','MACF1','MFGE8',
                    'MRPL19','MTX1','NET1','PIM1','PRKAR2B','PRKCB','PRPF38A','RHAG','RPA2',
                    'SLC25A37','SS18L2','SSR3','XPO1'),
-    # Cached symbol -> Ensembl map. If NULL, output_dir/gene_to_ensembl.RDS is used
-    # when present; otherwise biomaRt is queried and the result saved there.
-    gene_to_ensembl_rds = NULL,
+    # Cached symbol -> Ensembl map. If NULL or missing, output_dir/gene_to_ensembl.RDS
+    # is used when present; otherwise biomaRt is queried and the result saved there.
+    gene_to_ensembl_rds = file.path("reference", "gene_to_ensembl.RDS"),
 
     # Features matching this are CRISPR guides (enhancer and TSS guides);
     # everything else is a gene.
@@ -110,20 +113,25 @@ read_config_file <- function(path) {
   else yaml::read_yaml(path)
 }
 
-# Check home_path is set and make HOME_RELATIVE_KEYS absolute.
-finalize_config <- function(cfg) {
+# Check home_path is set and make HOME_/CODE_RELATIVE_KEYS absolute.
+# code_dir is the directory holding this script (and reference/).
+finalize_config <- function(cfg, code_dir) {
   if (is.null(cfg$home_path) || !nzchar(cfg$home_path))
     stop("home_path is not set. Put it in config.yaml or pass --home-path.")
   cfg$home_path <- path.expand(cfg$home_path)
   for (k in HOME_RELATIVE_KEYS) {
     if (!is.null(cfg[[k]])) cfg[k] <- list(resolve_path(cfg[[k]], cfg$home_path))
   }
+  for (k in CODE_RELATIVE_KEYS) {
+    if (!is.null(cfg[[k]])) cfg[k] <- list(resolve_path(cfg[[k]], code_dir))
+  }
   cfg
 }
 
 # Interactive helper: cfg <- load_config("Screen1/config.yaml"); main(cfg)
-load_config <- function(path) {
-  finalize_config(apply_overrides(get_config(), read_config_file(path), path))
+# Assumes the config sits next to this script (code_dir defaults to its folder).
+load_config <- function(path, code_dir = dirname(normalizePath(path))) {
+  finalize_config(apply_overrides(get_config(), read_config_file(path), path), code_dir)
 }
 
 
@@ -408,15 +416,13 @@ if (sys.nframe() == 0) {
 
   cfg <- get_config()
 
+  script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+  code_dir   <- dirname(normalizePath(sub("^--file=", "", script_arg[1])))
+
   # Config file: explicit --config, else config.yaml beside the script
   config_path <- opt$config
-  if (is.null(config_path)) {
-    script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
-    if (length(script_arg)) {
-      default_cfg <- file.path(dirname(sub("^--file=", "", script_arg[1])), "config.yaml")
-      if (file.exists(default_cfg)) config_path <- default_cfg
-    }
-  }
+  if (is.null(config_path) && file.exists(file.path(code_dir, "config.yaml")))
+    config_path <- file.path(code_dir, "config.yaml")
   if (!is.null(config_path)) {
     cfg <- apply_overrides(cfg, read_config_file(config_path), config_path)
     message("Applied config from: ", config_path)
@@ -429,5 +435,5 @@ if (sys.nframe() == 0) {
     if (!is.null(opt[[k]])) cfg[[k]] <- opt[[k]]
   }
 
-  main(finalize_config(cfg))
+  main(finalize_config(cfg, code_dir))
 }

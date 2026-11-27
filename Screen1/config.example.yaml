@@ -4,7 +4,7 @@
 # Any key from get_config() in create_input_files.R may be set here; command-line
 # flags override these values.
 
-# Run root directory (required). Relative paths below resolve against it.
+# Run root directory (required). input_dir/output_dir/plot_dir resolve against it.
 home_path: /path/to/JB_ST_001/final_reprocess
 
 # Snakemake pipeline outputs: combined_cDNA_counts.tsv, guide_counts.txt,
@@ -12,17 +12,14 @@ home_path: /path/to/JB_ST_001/final_reprocess
 input_dir: outputs
 
 # Where SCEPTRE inputs (matrix.mtx, features.tsv, barcodes.tsv, covariates.tsv,
-# grna_target_data_frame.RDS) and knee plots are written.
+# grna_target_data_frame.RDS) and cell_knee_plot.pdf are written.
 output_dir: final_analysis/matrix_files
 plot_dir: final_analysis/plots
 
-# Per-run barcode design and gRNA -> target table.
-design_file: design.csv
-grna_targets_file: grna_target_data_frame_sceptre.csv
-
-# Cached gene symbol -> Ensembl ID map. If null (or the file doesn't exist), the
-# script uses output_dir/gene_to_ensembl.RDS if present, else queries biomaRt.
-gene_to_ensembl_rds: null
-
 # Global cell-rank cutoff on the combined knee plot.
 final_cell_thresh: 120000
+
+# Reference files default to Screen1/reference/ in this repo (design.csv,
+# grna_target_data_frame_sceptre.csv, gene_to_ensembl.RDS). To use other copies,
+# set design_file / grna_targets_file / gene_to_ensembl_rds here (relative paths
+# resolve against the Screen1/ folder).

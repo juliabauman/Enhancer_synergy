@@ -5,8 +5,9 @@ Analysis code for the enhancer-synergy CRISPRi screens.
 - `Screen1/` - JB_ST_001
 - `Screen2/` - JB_ST_002 (not yet added)
 
-Data files (pipeline outputs, matrices) are not in this repo; scripts read them
-from paths set in a per-screen `config.yaml`.
+Large data files (pipeline outputs, matrices) are not in this repo; scripts read
+them from paths set in a per-screen `config.yaml`. Small reference inputs live in
+each screen's `reference/` folder.
 
 ## Screen1
 
@@ -15,6 +16,11 @@ from paths set in a per-screen `config.yaml`.
 SCEPTRE input files (`matrix.mtx`, `features.tsv`, `barcodes.tsv`,
 `covariates.tsv`, `grna_target_data_frame.RDS`) for guide-positive cells
 passing the knee/multiplet filters, plus `cell_knee_plot.pdf`.
+
+Reference inputs (`Screen1/reference/`):
+- `design.csv` - sublibrary and bio-replicate barcode assignments
+- `grna_target_data_frame_sceptre.csv` - gRNA -> target (enhancer / gene) table
+- `gene_to_ensembl.RDS` - cached gene symbol -> Ensembl ID map (avoids a biomaRt query)
 
 Setup:
 
