@@ -10,22 +10,27 @@ library(ggplot2)
 
 ############# ========== Section: CONFIGS ========= ###############
 
+# Built-in defaults. Machine-specific paths are NOT set here: they come from a
+# YAML config (see config.example.yaml) and/or command-line flags.
+# Keys in HOME_RELATIVE_KEYS may be relative paths; they resolve against
+# home_path. The input table names (cdna_data_file, guides_file,
+# input_counts_file, trnas) resolve against input_dir at read time.
+HOME_RELATIVE_KEYS <- c("input_dir", "output_dir", "plot_dir", "design_file",
+                        "all_guides_file", "grna_targets_file", "gene_to_ensembl_rds")
+
 get_config <- function() {
-  
-  # Directories
-  home_path <- "/oak/stanford/groups/larsms/Users/jrbauman/enh_synergy/JB_ST_001/final_reprocess"
-  
-  cfg <- list(home_path  = home_path,
-    input_dir  = file.path(home_path, "outputs"),
-    output_dir = file.path(home_path, "final_analysis", "matrix_files"),
-    plot_dir   = file.path(home_path, "final_analysis", "plots"),
+
+  cfg <- list(home_path  = NULL,   # required: run root directory (config.yaml or --home-path)
+    input_dir  = "outputs",
+    output_dir = file.path("final_analysis", "matrix_files"),
+    plot_dir   = file.path("final_analysis", "plots"),
 
     # Required input files (live under input_dir = Data/, matching create_sceptre_files.R)
-    all_guides_file   = file.path(home_path, "all_spacer_pairs_rc.csv"),
+    all_guides_file   = "all_spacer_pairs_rc.csv",
     cdna_data_file    = "combined_cDNA_counts.tsv",
     guides_file       = "guide_counts.txt",
     input_counts_file = "guide_cDNA_counts.tsv",   # the guide+cDNA long table
-    grna_targets_file = file.path(home_path, "grna_target_data_frame_sceptre.csv"),
+    grna_targets_file = "grna_target_data_frame_sceptre.csv",
     trnas             = NULL,   # no per-cell tRNA assignment for this run; QC-only covariate skipped
 
     # Gene / ensembl ID mapping (the `genes` list from create_sceptre_files.R)
@@ -48,7 +53,7 @@ get_config <- function() {
     # listed here yields NA sublib and its cells are dropped. 'bio_rep' rows map
     # the RT barcode (field 1) to a replicate label. This is the SINGLE SOURCE
     # OF TRUTH for both, and it differs per run.
-    design_file = file.path(home_path, "design.csv"),
+    design_file = "design.csv",
     
     # Which field of the underscore-split cell bc holds covariate info:
     sublib_bc_field = 4,
@@ -95,6 +100,38 @@ get_config <- function() {
   )
   
   cfg
+}
+
+# Overlay a named list of overrides onto cfg. Uses `[<-` so explicit NULLs
+# (YAML `null`) are kept as NULL entries rather than deleting the key.
+apply_overrides <- function(cfg, override, source) {
+  unknown <- setdiff(names(override), names(cfg))
+  if (length(unknown))
+    warning("Unknown config key(s) in ", source, ": ", paste(unknown, collapse = ", "))
+  cfg[names(override)] <- override
+  cfg
+}
+
+# Read a config file (.yaml/.yml, or a legacy .rds holding a named list).
+read_config_file <- function(path) {
+  if (grepl("\\.rds$", path, ignore.case = TRUE)) readRDS(path)
+  else yaml::read_yaml(path)
+}
+
+# Check home_path is set and make HOME_RELATIVE_KEYS absolute.
+finalize_config <- function(cfg) {
+  if (is.null(cfg$home_path) || !nzchar(cfg$home_path))
+    stop("home_path is not set. Put it in config.yaml or pass --home-path.")
+  cfg$home_path <- path.expand(cfg$home_path)
+  for (k in HOME_RELATIVE_KEYS) {
+    if (!is.null(cfg[[k]])) cfg[k] <- list(resolve_path(cfg[[k]], cfg$home_path))
+  }
+  cfg
+}
+
+# Interactive helper: cfg <- load_config("Screen1/config.yaml"); main(cfg)
+load_config <- function(path) {
+  finalize_config(apply_overrides(get_config(), read_config_file(path), path))
 }
 
 
@@ -558,46 +595,24 @@ main <- function(cfg) {
 
 # =============================================================================
 # Entry point. Sourcing this file defines everything but does NOT run main().
-# Run from the command line: Rscript create_input_files.R [config.RDS]
-# Or interactively: source("create_input_files.R"); cfg <- get_config(); main(cfg)
-# =============================================================================
-#if (sys.nframe() == 0) {
-#  args <- commandArgs(trailingOnly = TRUE)
-#  cfg <- get_config()
-#  if (length(args) >= 1 && nzchar(args[1])) {
-#    override <- readRDS(args[1])          # an RDS holding a named list of overrides
-#    cfg[names(override)] <- override
-#    message("Applied config overrides from: ", args[1])
-#  }
-#  main(cfg)
-#}
-
-
-
-# =============================================================================
-# Entry point. Sourcing this file defines everything but does NOT run main().
 #
 # Command-line usage:
-#   Rscript create_input_files.R \
-#       --home-path /path/to/run \
-#       --input-dir /path/to/run/final_analysis \
-#       --output-dir /path/to/run/final_analysis/matrix_files \
-#       --plot-dir /path/to/run/final_analysis/plots \
-#       --design-file /path/to/run/design.csv \
-#       --final-cell-thresh 650000
+#   Rscript create_input_files.R --config config.yaml [--final-cell-thresh N] ...
 #
-# Any flag is optional; unset flags fall back to get_config() defaults.
-# Precedence (low -> high): built-in defaults < --config RDS < individual flags.
-# Paths given as bare filenames still resolve against --input-dir at read time.
+# If --config is omitted, config.yaml next to this script is used when present.
+# Precedence (low -> high): built-in defaults < config file < individual flags.
+# home_path is required (config or --home-path). Relative paths for the keys in
+# HOME_RELATIVE_KEYS resolve against home_path; bare input table names resolve
+# against input_dir at read time.
 #
-# Interactive:  source("create_input_files.R"); cfg <- get_config(); main(cfg)
+# Interactive:  source("create_input_files.R"); cfg <- load_config("config.yaml"); main(cfg)
 # =============================================================================
 if (sys.nframe() == 0) {
   suppressPackageStartupMessages(library(optparse))
   
   option_list <- list(
     make_option("--config",            type = "character", default = NULL,
-                help = "Path to an RDS file holding a named list of config overrides"),
+                help = "YAML config file (or legacy .rds named list). Default: config.yaml next to this script"),
     make_option("--home-path",         type = "character", default = NULL,
                 dest = "home_path",     help = "Run root directory"),
     make_option("--input-dir",         type = "character", default = NULL,
@@ -625,7 +640,7 @@ if (sys.nframe() == 0) {
                 help = "Prebuilt gene->ensembl RDS; skips the biomaRt call"),
     make_option("--final-cell-thresh", type = "integer", default = NULL,
                 dest = "final_cell_thresh",
-                help = "Global cell RANK cutoff on the combined knee plot. Required."),
+                help = "Global cell RANK cutoff on the combined knee plot"),
     make_option("--bad-sls",           type = "character", default = NULL,
                 dest = "bad_sls",
                 help = "Comma-separated sublib labels to drop entirely (e.g. c9,d11)")
@@ -636,39 +651,30 @@ if (sys.nframe() == 0) {
   # Start from defaults
   cfg <- get_config()
   
-  # Layer 1: RDS override file (if provided)
-  if (!is.null(opt$config) && nzchar(opt$config)) {
-    override <- readRDS(opt$config)
-    cfg[names(override)] <- override
-    message("Applied config overrides from: ", opt$config)
+  # Layer 1: config file (explicit --config, else config.yaml beside the script)
+  config_path <- opt$config
+  if (is.null(config_path)) {
+    script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+    if (length(script_arg)) {
+      default_cfg <- file.path(dirname(sub("^--file=", "", script_arg[1])), "config.yaml")
+      if (file.exists(default_cfg)) config_path <- default_cfg
+    }
+  }
+  if (!is.null(config_path)) {
+    cfg <- apply_overrides(cfg, read_config_file(config_path), config_path)
+    message("Applied config from: ", config_path)
   }
   
   # Layer 2: individual CLI flags (highest precedence). Only non-NULL flags apply.
   opt$config <- NULL                      # not a cfg field
+  opt$help   <- NULL
   if (!is.null(opt$bad_sls)) {            # split comma list into a character vector
     cfg$bad_sls <- trimws(strsplit(opt$bad_sls, ",")[[1]])
     opt$bad_sls <- NULL
   }
-  
-  # If --home-path changed but a dependent dir wasn't explicitly set (by flag or
-  # RDS), re-derive it so the whole tree moves with home_path.
-  hp_changed <- !is.null(opt$home_path) && opt$home_path != cfg$home_path
-  derived <- list(
-    input_dir  = function(hp) file.path(hp, "final_analysis"),
-    output_dir = function(hp) file.path(hp, "final_analysis", "matrix_files"),
-    plot_dir   = function(hp) file.path(hp, "final_analysis", "plots")
-  )
-  
   for (k in names(opt)) {
-    if (k == "help") next
     if (!is.null(opt[[k]])) cfg[[k]] <- opt[[k]]
   }
-  if (hp_changed) {
-    for (d in names(derived)) {
-      # only re-derive if the user did NOT set this dir explicitly via flag
-      if (is.null(opt[[d]])) cfg[[d]] <- derived[[d]](cfg$home_path)
-    }
-  }
   
-  main(cfg)
+  main(finalize_config(cfg))
 }

@@ -6,3 +6,4 @@
 *.tsv
 *.RDS
 *.pdf
+config.yaml
