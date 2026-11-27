@@ -33,7 +33,7 @@ CODE_RELATIVE_KEYS <- c("design_file", "grna_targets_file", "gene_to_ensembl_rds
 get_config <- function() {
 
   cfg <- list(home_path  = NULL,   # required: run root directory (config.yaml or --home-path)
-    input_dir  = "outputs",
+    input_dir  = "counts",
     output_dir = file.path("final_analysis", "matrix_files"),
     plot_dir   = file.path("final_analysis", "plots"),
 
@@ -64,7 +64,7 @@ get_config <- function() {
     # everything else is a gene.
     guide_pattern = "enh|TSS",
 
-    # split-pipe spurious first-barcodes (not on the primer plate) to drop
+    # split-pipe allows assignment of these 1st bcs, they are not in my library. Drop them
     error_bcs = c(
       "TGGTCTCC","TCAATCTC","ACTGTGGG","ATTTTGCC","ATCTTCTG","CATCATTT","TCATGTGC",
       "CAATTCTC","CAATTTCC","ATTCTCTG","TATATTCC","GTGCTTGA","ATCTTCAT","ACTCATTT",
