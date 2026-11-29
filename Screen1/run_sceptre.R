@@ -28,7 +28,7 @@ drop_response_ids <- function(df, drop_ids) {
 ## Analyze
 # Read in files
 extra_covariates <- read.table(file.path(home_path,"matrix_files/covariates.tsv"),sep='',header=TRUE)
-grna_target_data_frame <- readRDS(file.path(home_path,"reference/grna_target_data_frame.RDS"))
+grna_target_data_frame <- readRDS(file.path(home_path,"matrix_files/grna_target_data_frame.RDS"))
 
 # Setup SCEPTRE object
 sceptre_object <- import_data_from_cellranger(
@@ -64,7 +64,7 @@ sceptre_object <- sceptre_object |>
   run_discovery_analysis()
 
 write_outputs_to_directory(sceptre_object, file.path(out_dir, "cis"))
-saveRDS(sceptre_object, file.path(home_path, "sceptre_outputs", "highMOI_cisAnalysis_sceptre_object.rds"))
+saveRDS(sceptre_object, file.path(home_path, "sceptre_outputs", "cisAnalysis_sceptre_object.rds"))
 
 
 # Run cis analysis per guide (singleton): each gRNA tested individually
