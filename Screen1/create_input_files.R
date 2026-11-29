@@ -34,8 +34,8 @@ get_config <- function() {
 
   cfg <- list(home_path  = NULL,   # required: run root directory (config.yaml or --home-path)
     input_dir  = "counts",
-    output_dir = file.path("final_analysis", "matrix_files"),
-    plot_dir   = file.path("final_analysis", "plots"),
+    output_dir = file.path("matrix_files"),
+    plot_dir   = file.path("plots"),
 
     # Input files
     cdna_data_file    = "combined_cDNA_counts.tsv",   # cell / gene / count (cDNA only)
