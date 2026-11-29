@@ -28,12 +28,12 @@ drop_response_ids <- function(df, drop_ids) {
 ## Analyze
 # Read in files
 extra_covariates <- read.table(file.path(home_path,"matrix_files/covariates.tsv"),sep='',header=TRUE)
-grna_target_data_frame_highmoi <- readRDS(file.path(home_path,"matrix_files/grna_target_data_frame.RDS"))
+grna_target_data_frame <- readRDS(file.path(home_path,"reference/grna_target_data_frame.RDS"))
 
 # Setup SCEPTRE object
 sceptre_object <- import_data_from_cellranger(
   directories = file.path(home_path, "matrix_files"),
-  grna_target_data_frame = grna_target_data_frame_highmoi,
+  grna_target_data_frame = grna_target_data_frame,
   moi = "high",
   extra_covariates = extra_covariates
 )
