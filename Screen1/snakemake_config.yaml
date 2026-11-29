@@ -1,0 +1,53 @@
+# Put this in the snakemake folder as config.yaml to run for Screen 1 reprocessing.
+
+# Inputs & outputs: Set absolute or relative to snakemake launch dir
+data_dir: ""  # Directory containing raw FASTQ files
+output_dir: "" 
+genome_dir: "" ## split-pipe requires inputing a reference genome created with split-pipe --mode mkref (even though it won't use it), input path to this
+
+# Guide mode: "single" for one guide per construct, "paired" for two guides per construct
+guide_mode: "single"  # Options: "single" or "paired"
+
+# Input data configuration
+wells: ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "b1", "b2", "b3", "b4", "b5", "b7", "c1", "c2", "c3", "c4", "c5", "c6", "c7"]  # List of well names to process
+
+# Barcoding configuration
+i7_barcodes_csv: "ref_files/i7_barcodes.csv"  # CSV file with well, sample_name, i7_index columns
+
+# Guide library files
+# For paired mode, provide the spacer pairs file
+spacer_pairs_csv: ""  # Required for paired mode
+# For single mode, provide the guide library file
+guide_library_csv: "ref_files/targetingGuides_Final.csv"  # Required for single mode
+
+# STAR reference configuration
+star_genome_dir: "ref_files/STAR/cDNA_genome"
+star_gtf: "ref_files/STAR/cDNA_REF.gtf"
+
+# Processing options
+cdna_adapter_trim: true  # Set to true to enable cutadapt trimming for cDNA
+cdna_polya_trim: true  # Set to true to trim polyA sequences from cDNA
+
+# CROP processing options (paired mode)
+chimera_threshold: 0.25  # Threshold for chimera correction in theseus_impl.py
+
+# Threading configuration
+threads:
+  parse: 8
+  cutadapt: 20
+  star: 3
+  pigz: 20
+  featurecounts: 3
+
+# Resource configuration
+resources:
+  parse_mem: "30G"
+  star_mem: "32G"
+  featurecounts_mem: "10G"
+
+# Scripts directory (relative to cwd)
+scripts_dir: "Scripts"
+
+# Knee plot: number of cells (ranked by UMI count) at which to draw the red reference line.
+# Visualization only - the pipeline does not filter cells.
+knee_plot_threshold: 150000
