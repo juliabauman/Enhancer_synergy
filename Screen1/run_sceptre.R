@@ -1,38 +1,48 @@
-library(sceptre)
-library(dplyr)
+# Screen1 (JB_ST_001): high-MOI SCEPTRE cis analysis, pooled by target and per guide (singleton).
+#
+# Usage:
+#   Rscript run_sceptre.R --matrix-dir DIR --out-dir DIR
+#
+# Input (matrix-dir): output_dir of create_input_files.R (matrix.mtx, features.tsv,
+#   barcodes.tsv, covariates.tsv, grna_target_data_frame.RDS)
+# Outputs (out-dir): cis/, cis_singleton/, cisAnalysis_sceptre_object.rds
 
-home_path <- "" # name of run dir, should contain matrix file folder ("matrix_files")
-out_dir <- file.path(home_path, "sceptre_outputs")
+suppressPackageStartupMessages({
+  library(sceptre)
+  library(dplyr)
+  library(optparse)
+})
 
-## Functions
-#Some genes barely captured, exclude from testing as response gene
-drop_response_ids <- function(df, drop_ids) {
-  if (is.null(df) || nrow(df) == 0) return(df)
+opt <- parse_args(OptionParser(option_list = list(
+  make_option("--matrix-dir", type = "character", dest = "matrix_dir",
+              help = "Folder of SCEPTRE input files from create_input_files.R (required)"),
+  make_option("--out-dir", type = "character", dest = "out_dir",
+              help = "Where SCEPTRE results are written (required)")
+)))
+if (is.null(opt$matrix_dir) || is.null(opt$out_dir))
+  stop("Both --matrix-dir and --out-dir are required. Run with --help for usage.")
+matrix_dir <- path.expand(opt$matrix_dir)
+out_dir    <- path.expand(opt$out_dir)
 
-  # handle likely column names across sceptre versions
-  cols <- intersect(names(df), c("response_id", "response_gene", "gene_id", "gene", "y", "outcome"))
-  if (length(cols) == 0) {
-    warning("No recognizable response-id column found in a pair table; leaving unchanged.")
-    return(df)
-  }
+# reference/ ships next to this script
+script_arg <- grep("^--file=", commandArgs(trailingOnly = FALSE), value = TRUE)
+code_dir   <- dirname(normalizePath(sub("^--file=", "", script_arg[1])))
 
-  # drop rows where ANY of those columns matches drop_ids
-  keep <- rep(TRUE, nrow(df))
-  for (cc in cols) {
-    keep <- keep & !(df[[cc]] %in% drop_ids)
-  }
-  df[keep, , drop = FALSE]
-}
+# Genes with near-zero avg UMI/cell; results for them as response genes won't be trustworthy
+bad_resp_genes  <- c("FN1", "ATF7IP2", "ARL4A", "SSR3")
+gene_to_ensembl <- readRDS(file.path(code_dir, "reference", "gene_to_ensembl.RDS"))
+bad_resp <- unname(gene_to_ensembl[bad_resp_genes])
+stopifnot(!anyNA(bad_resp))
 
 
 ## Analyze
 # Read in files
-extra_covariates <- read.table(file.path(home_path,"matrix_files/covariates.tsv"),sep='',header=TRUE)
-grna_target_data_frame <- readRDS(file.path(home_path,"matrix_files/grna_target_data_frame.RDS"))
+extra_covariates <- read.table(file.path(matrix_dir, "covariates.tsv"), sep = '', header = TRUE)
+grna_target_data_frame <- readRDS(file.path(matrix_dir, "grna_target_data_frame.RDS"))
 
 # Setup SCEPTRE object
 sceptre_object <- import_data_from_cellranger(
-  directories = file.path(home_path, "matrix_files"),
+  directories = matrix_dir,
   grna_target_data_frame = grna_target_data_frame,
   moi = "high",
   extra_covariates = extra_covariates
@@ -42,10 +52,8 @@ sceptre_object <- import_data_from_cellranger(
 pc_pairs  <- construct_positive_control_pairs(sceptre_object)
 cis_pairs <- construct_cis_pairs(sceptre_object, positive_control_pairs = pc_pairs, distance_threshold = 3e6)
 
-# Dropping genes with near-zero avg UMI/cell (FN1, ATF7IP2, ARL4A, SSR3), results won't be trustworthy
-bad_resp  <- c("ENSG00000115414", "ENSG00000166669", "ENSG00000122644", "ENSG00000114850")
-cis_pairs <- drop_response_ids(cis_pairs, bad_resp)
-pc_pairs  <- drop_response_ids(pc_pairs, bad_resp)
+pc_pairs  <- pc_pairs[!pc_pairs$response_id %in% bad_resp, ]
+cis_pairs <- cis_pairs[!cis_pairs$response_id %in% bad_resp, ]
 
 #Run cis analysis
 sceptre_object <- sceptre_object |>
@@ -64,7 +72,7 @@ sceptre_object <- sceptre_object |>
   run_discovery_analysis()
 
 write_outputs_to_directory(sceptre_object, file.path(out_dir, "cis"))
-saveRDS(sceptre_object, file.path(home_path, "sceptre_outputs", "cisAnalysis_sceptre_object.rds"))
+saveRDS(sceptre_object, file.path(out_dir, "cisAnalysis_sceptre_object.rds"))
 
 
 # Run cis analysis per guide (singleton): each gRNA tested individually

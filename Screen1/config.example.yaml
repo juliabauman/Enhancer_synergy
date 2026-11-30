@@ -2,19 +2,20 @@
 # Copy to config.yaml and edit for your machine:
 #   cp config.example.yaml config.yaml
 # Any key from get_config() in create_input_files.R may be set here; command-line
-# flags override these values.
+# flags override these values. Relative paths resolve against the directory you
+# run Rscript from, so absolute paths are safest.
 
-# Run root directory (required). input_dir/output_dir/plot_dir resolve against it.
-home_path: /path/to/run_folder
-
-# Snakemake pipeline outputs: combined_cDNA_counts.tsv, guide_counts.txt,
-# guide_cDNA_counts.tsv are read from here.
-input_dir: counts
+# Snakemake pipeline outputs (required): combined_cDNA_counts.tsv,
+# guide_counts.txt, guide_cDNA_counts.tsv are read from here.
+input_dir: /path/to/snakemake_outputs
 
 # Where SCEPTRE inputs (matrix.mtx, features.tsv, barcodes.tsv, covariates.tsv,
-# grna_target_data_frame.RDS) and cell_knee_plot.pdf are written.
-output_dir: final_analysis/matrix_files
-plot_dir: final_analysis/plots
+# grna_target_data_frame.RDS) are written (required). Pass this folder to
+# run_sceptre.R as --matrix-dir.
+output_dir: /path/to/matrix_files
+
+# Where cell_knee_plot.pdf is written. Defaults to output_dir.
+# plot_dir: /path/to/plots
 
 # Global cell-rank cutoff on the combined knee plot.
 final_cell_thresh: 120000

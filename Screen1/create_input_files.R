@@ -19,23 +19,26 @@ suppressPackageStartupMessages({
 
 ############# ========== Section: CONFIGS ========= ###############
 
-# Built-in defaults. Machine-specific paths are NOT set here: they come from a
-# YAML config (see config.example.yaml) and/or command-line flags.
+# Built-in defaults. Machine-specific paths are NOT set here: input_dir and
+# output_dir must come from a YAML config (see config.example.yaml) or flags.
 # Relative paths resolve as follows:
-#   HOME_RELATIVE_KEYS  -> against home_path (the run's data directory)
+#   input_dir, output_dir, plot_dir -> against the directory you run Rscript from
 #   CODE_RELATIVE_KEYS  -> against this script's directory (reference/ files
 #                          shipped with the repo)
 #   input table names (cdna_data_file, guides_file, input_counts_file)
 #                       -> against input_dir
-HOME_RELATIVE_KEYS <- c("input_dir", "output_dir", "plot_dir")
 CODE_RELATIVE_KEYS <- c("design_file", "grna_targets_file", "gene_to_ensembl_rds")
+
+# Placeholder gRNA labels written by the snakemake pipeline (process_guides_new.py)
+# for guide reads that didn't resolve to a library guide.
+NO_GUIDE_LABELS <- "No match found|No spacer found"
 
 get_config <- function() {
 
-  cfg <- list(home_path  = NULL,   # required: run root directory (config.yaml or --home-path)
-    input_dir  = "counts",
-    output_dir = file.path("matrix_files"),
-    plot_dir   = file.path("plots"),
+  cfg <- list(
+    input_dir  = NULL,   # required: folder with the snakemake count tables
+    output_dir = NULL,   # required: where SCEPTRE input files are written
+    plot_dir   = NULL,   # defaults to output_dir
 
     # Input files
     cdna_data_file    = "combined_cDNA_counts.tsv",   # cell / gene / count (cDNA only)
@@ -56,8 +59,9 @@ get_config <- function() {
                    'CTSL','DDIT4','EIF2A','FN1','HHEX','IARS2','KHDRBS1','MACF1','MFGE8',
                    'MRPL19','MTX1','NET1','PIM1','PRKAR2B','PRKCB','PRPF38A','RHAG','RPA2',
                    'SLC25A37','SS18L2','SSR3','XPO1'),
-    # Cached symbol -> Ensembl map. If NULL or missing, output_dir/gene_to_ensembl.RDS
-    # is used when present; otherwise biomaRt is queried and the result saved there.
+    # Cached symbol -> Ensembl map. If NULL or the file doesn't exist,
+    # output_dir/gene_to_ensembl.RDS is used when present; otherwise biomaRt is
+    # queried and the result saved there.
     gene_to_ensembl_rds = file.path("reference", "gene_to_ensembl.RDS"),
 
     # Features matching this are CRISPR guides (enhancer and TSS guides);
@@ -115,14 +119,15 @@ read_config_file <- function(path) {
   else yaml::read_yaml(path)
 }
 
-# Check home_path is set and make HOME_/CODE_RELATIVE_KEYS absolute. code_dir is the directory holding this script (and reference/).
+# Check input_dir/output_dir are set and make CODE_RELATIVE_KEYS absolute.
+# code_dir is the directory holding this script (and reference/).
 finalize_config <- function(cfg, code_dir) {
-  if (is.null(cfg$home_path) || !nzchar(cfg$home_path))
-    stop("home_path is not set. Put it in config.yaml or pass --home-path.")
-  cfg$home_path <- path.expand(cfg$home_path)
-  for (k in HOME_RELATIVE_KEYS) {
-    if (!is.null(cfg[[k]])) cfg[k] <- list(resolve_path(cfg[[k]], cfg$home_path))
+  for (k in c("input_dir", "output_dir")) {
+    if (is.null(cfg[[k]]) || !nzchar(cfg[[k]]))
+      stop(k, " is not set. Put it in config.yaml or pass --", gsub("_", "-", k), ".")
   }
+  if (is.null(cfg$plot_dir)) cfg$plot_dir <- cfg$output_dir
+  for (k in c("input_dir", "output_dir", "plot_dir")) cfg[[k]] <- path.expand(cfg[[k]])
   for (k in CODE_RELATIVE_KEYS) {
     if (!is.null(cfg[[k]])) cfg[k] <- list(resolve_path(cfg[[k]], code_dir))
   }
@@ -180,7 +185,7 @@ write_input_files <- function(input_file, output_dir, cell_filter, gene_to_ensem
 
   df_filtered <- input_file %>%
     filter(cell %in% cell_filter) %>%
-    filter(!grepl("No match found|No spacer found", gene))
+    filter(!grepl(NO_GUIDE_LABELS, gene))
 
   # Genes -> Ensembl IDs
   is_gene <- !grepl(guide_pattern, df_filtered$gene)
@@ -294,10 +299,11 @@ main <- function(cfg) {
   input_file <- read.csv(resolve_path(cfg$input_counts_file, cfg$input_dir),
                          sep = "\t", header = TRUE)
 
+  # First existing of: configured map, output_dir cache; else biomaRt (saved to output_dir)
   gene_rds <- file.path(cfg$output_dir, "gene_to_ensembl.RDS")
   gm <- build_gene_mapping(
     cfg$targ_genes,
-    cache_rds = if (!is.null(cfg$gene_to_ensembl_rds)) cfg$gene_to_ensembl_rds else gene_rds,
+    cache_rds = Filter(file.exists, c(cfg$gene_to_ensembl_rds, gene_rds))[1],
     save_rds  = gene_rds
   )
 
@@ -354,7 +360,7 @@ main <- function(cfg) {
 
   # Keep only cells with a guide detected
   guide_cells <- unique(guides$cell[guides$cell %in% cells_above_knee &
-                                    !grepl("No match found", guides$gRNA_name)])
+                                    !grepl(NO_GUIDE_LABELS, guides$gRNA_name)])
   message("# cells above threshold: ", length(cells_above_knee),
           "; with guide: ", length(guide_cells))
 
@@ -366,6 +372,9 @@ main <- function(cfg) {
     bio_rep = unname(design$biorep_map[bc_part(out$cells, cfg$rt_bc_field)]),
     sublib  = unname(sublib_map[bc_part(out$cells, cfg$sublib_bc_field)])
   )
+  if (anyNA(covariates))
+    stop(sum(!complete.cases(covariates)), " cells have a barcode not listed in design_file ",
+         "(NA bio_rep/sublib). Add it to ", cfg$design_file, ".")
   write.table(covariates, file.path(cfg$output_dir, "covariates.tsv"))
 
   grna_targets <- prep_grna_targets(cfg$grna_targets_file, out$features, gm$gene_mapping)
@@ -393,14 +402,12 @@ if (sys.nframe() == 0) {
   option_list <- list(
     make_option("--config",            type = "character", default = NULL,
                 help = "YAML config file. Default: config.yaml next to this script"),
-    make_option("--home-path",         type = "character", default = NULL,
-                dest = "home_path",     help = "Run root directory"),
     make_option("--input-dir",         type = "character", default = NULL,
-                dest = "input_dir",     help = "Directory holding the pipeline count tables"),
+                dest = "input_dir",     help = "Directory holding the snakemake count tables (required)"),
     make_option("--output-dir",        type = "character", default = NULL,
-                dest = "output_dir",    help = "Where SCEPTRE input files are written"),
+                dest = "output_dir",    help = "Where SCEPTRE input files are written (required)"),
     make_option("--plot-dir",          type = "character", default = NULL,
-                dest = "plot_dir",      help = "Where cell_knee_plot.pdf is written"),
+                dest = "plot_dir",      help = "Where cell_knee_plot.pdf is written. Default: output_dir"),
     make_option("--design-file",       type = "character", default = NULL,
                 dest = "design_file",   help = "Barcode design CSV"),
     make_option("--grna-targets-file", type = "character", default = NULL,
