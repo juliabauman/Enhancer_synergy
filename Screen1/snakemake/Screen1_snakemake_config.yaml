@@ -1,9 +1,9 @@
 # Put this in the snakemake folder as config.yaml to run for Screen 1 reprocessing.
 
 # Inputs & outputs: Set absolute or relative to snakemake launch dir
-data_dir: ""  # Directory containing raw FASTQ files
-output_dir: "" 
-genome_dir: "" ## split-pipe requires inputing a reference genome created with split-pipe --mode mkref (even though it won't use it), input path to this
+data_dir: "path/to/fastqs"  # Directory containing raw FASTQ files
+output_dir: "path/to/counts" 
+genome_dir: "path/to/hg38_ref" ## placeholder; split-pipe requires inputing a reference genome created with split-pipe --mode mkref (even though it won't use it), input path to this
 
 # Guide mode: "single" for one guide per construct, "paired" for two guides per construct
 guide_mode: "single"  # Options: "single" or "paired"
