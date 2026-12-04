@@ -1,0 +1,7 @@
+# input data and pipeline outputs are not tracked
+data/
+results/
+*.fastq.gz
+__pycache__/
+.Rhistory
+.DS_Store
