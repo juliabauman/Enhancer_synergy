@@ -1,7 +1,7 @@
 # Enhancer–promoter MPRA: analysis code
 
 Code and reference inputs to go from demultiplexed FASTQs to enhancer activity
-estimates. Raw sequencing data are not included; they are on GEO (see "Input data").
+estimates. Raw sequencing data is available on GEO.
 
 ## Quick start
 
@@ -47,7 +47,7 @@ they must start with the promoter (and, for counts, the library), as above.
 Six promoter pools (ESM1, FTH1, GTSF1/GTSF, JUNB, minP, RPS9), each cloned with the
 same enhancer library and processed separately.
 
-**1. Dictionary** — `build_dictionary.py` (MiSeq run 260306_M00653_0499).
+**1. Dictionary** — `build_dictionary.py`.
 R1 = barcode (16 nt) + `CTAGAGTCGG`; R2 = enhancer, read from the 3' end.
 Per pool: aligns R2 to the enhancer inserts with bowtie2 `--very-sensitive-local`
 (primary alignment), joins to R1[1:16] by read ID, clusters barcodes with UMI-tools
@@ -56,15 +56,14 @@ majority of its reads (ties dropped; representative barcode = most reads, then
 alphabetical; output is reproducible run to run). Output: `results/dictionary/enh_bc_dict.tsv`
 (barcode, enhancer_match, read_count, cluster_size, source) plus QC tables and plots.
 
-**2. Counts** — `counts_bcs_fast.sh` (NextSeq run 260707_NB551514_0485).
-Per FASTQ, the first 16 nt are matched to that pool's dictionary barcodes, exactly or at
+**2. Counts** — `counts_bcs_fast.sh`.
+Per FASTQ, the first 16 nt are matched to that pool's dictionary barcodes, within
 Hamming distance 1. Output: `results/counts/counts_per_sample/`, `barcode_counts_gDNA_RNA.tsv`
 (all samples combined), `unmatched_counts.tsv`. Samples that already have a counts file are skipped.
 
 **3. Expression** — `compute_expression.py` (method in its docstring).
 CPM normalisation, DNA ≥ 1 CPM filter, log2((RNA+0.1)/DNA) per barcode, per-pair median,
-centred on minP × negative controls; pairs need ≥ 5 barcodes. neg_ctl_9 is excluded from
-the baseline (rationale in the script). Output: `results/expression/`
+centred on minP × negative controls; pairs need ≥ 5 barcodes. Output: `results/expression/`
 (`pair_expression_{pooled,by_replicate}.tsv`: per promoter × enhancer pair;
 `enhancer_activity_{pooled,by_replicate}.tsv`: per enhancer).
 
