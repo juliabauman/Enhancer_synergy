@@ -1,7 +1,7 @@
 # Environment for the full analysis (run_pipeline.sh).
 #   conda env create -f environment.yaml
 #   conda activate mpra
-# Input is demultiplexed FASTQs (from GEO); bcl2fastq is not needed.
+
 name: mpra
 channels:
   - conda-forge
