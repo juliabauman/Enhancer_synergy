@@ -1,9 +1,10 @@
 # Enhancer_synergy
 
-Analysis code for the enhancer-synergy CRISPRi screens.
+Analysis code for Bauman et al, including CRISPRi screens, power analyses, enhancer MPRA, and ENCODE-rE2G modeling.
 
-- `Screen1/` - JB_ST_001
-- `Screen2/` - JB_ST_002 (not yet added)
+- `Screen1/`
+- `Screen2/`
+- `MPRA/`
 
 Large data files (pipeline outputs, matrices) are not in this repo; scripts take
 their locations as command-line flags (or a per-screen `config.yaml`). Small
