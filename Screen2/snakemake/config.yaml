@@ -1,0 +1,38 @@
+# SPLiT-TAP-seq Pipeline Configuration
+# Get snakemake pipeline from split-tap repo
+
+guide_mode: "paired"
+  
+data_dir: "fastqs" # need to be downloaded
+wells: ["A1", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12",
+          "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12",
+          "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C11", "C12", "D1", "D2", "D3", "D4", "D5"]
+  
+i7_barcodes_csv: "reference/i7_barcodes.csv"
+spacer_pairs_csv: "reference/all_spacer_pairs_rc.csv"
+  
+genome_dir: "" # must be generated from split-pipe mkref
+star_genome_dir: "reference/cDNA_genome"
+star_gtf: "reference/cDNA_REF.gtf"
+  
+cdna_adapter_trim: true
+cdna_polya_trim: true
+chimera_threshold: 0.25
+    
+threads:
+  parse: 8
+  cutadapt: 20
+  star: 3
+  pigz: 20
+  featurecounts: 3
+    
+resources:
+  parse_mem: "30G"
+  star_mem: "32G"
+  featurecounts_mem: "10G"
+  
+output_dir: "counts"
+scripts_dir: "Scripts"
+  
+# Visualization only (red line on knee plot); the pipeline does not filter cells
+knee_plot_threshold: 750000
