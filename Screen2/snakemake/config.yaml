@@ -12,7 +12,7 @@ i7_barcodes_csv: "reference/i7_barcodes.csv"
 spacer_pairs_csv: "reference/all_spacer_pairs_rc.csv"
   
 genome_dir: "" # must be generated from split-pipe mkref
-star_genome_dir: "reference/cDNA_genome"
+star_genome_dir: "reference/cDNA_genome" #must first make STAR genome from cDNA_REF files
 star_gtf: "reference/cDNA_REF.gtf"
   
 cdna_adapter_trim: true
