@@ -1,0 +1,6 @@
+input_col	source_col	aggregate_function	join_by	source_file
+ee_obs_p05_sum_noProm_ptss5kb_md5000	ee_obs_p05_sum	mean	overlap	/path/to/ee_features/ee_nocap.tsv
+ee_obs_p05_sum_noProm_ptss5kb_md5000_bothMax100kb	ee_obs_p05_sum	mean	overlap	/path/to/ee_features/ee_cap100kb.tsv
+ee_obs_p05_sum_noProm_ptss5kb_md5000_bothMax100kb_anyGene	ee_obs_p05_sum	mean	overlap	/path/to/ee_features/ee_anygene.tsv
+eeABCp05_noPC_noProm_ptss5kb_md5000_bothMax100kb	ee_abc_p05_sum	mean	overlap	/path/to/ee_features/ee_abc.tsv
+ee_obs_p05_sum_noProm_ptss5kb_md5000_megamap_bothMax100kb	ee_obs_p05_sum	mean	overlap	/path/to/ee_features/ee_megamap.tsv
