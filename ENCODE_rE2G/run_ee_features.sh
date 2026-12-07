@@ -5,10 +5,10 @@
 # Genome-wide K562 runs take ~2.5 h and up to ~64 GB RAM; the megamap run takes considerably longer (~13 h).
 
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"   # run from the ENCODE_rE2G folder
 VARIANT=${1:?usage: run_ee_features.sh <nocap|cap100kb|anygene|abc|megamap> [--chrom chrN]}
 shift
-[ -f configs/paths.sh ] || { echo "configs/paths.sh not found (copy configs/paths.example.sh)" >&2; exit 1; }
+[ -f configs/paths.sh ] || { echo "configs/paths.sh not found" >&2; exit 1; }
 source configs/paths.sh
 mkdir -p "$OUT_DIR"
 
