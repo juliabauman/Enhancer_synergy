@@ -1,15 +1,15 @@
 #!/bin/bash
 # Compute each of the E-E contact feature variants.
 #   Usage: run_ee_features.sh <nocap|cap100kb|anygene|abc|megamap> [--chrom chrN]
-# Paths come from config/paths.sh (most inputs need to be downloaded/generated & paths entered).
+# Paths come from configs/paths.sh (most inputs need to be downloaded/generated & paths entered).
 # Genome-wide K562 runs take ~2.5 h and up to ~64 GB RAM; the megamap run takes considerably longer (~13 h).
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VARIANT=${1:?usage: run_ee_features.sh <nocap|cap100kb|anygene|abc|megamap> [--chrom chrN]}
 shift
-[ -f config/paths.sh ] || { echo "config/paths.sh not found (copy config/paths.example.sh)" >&2; exit 1; }
-source config/paths.sh
+[ -f configs/paths.sh ] || { echo "configs/paths.sh not found (copy configs/paths.example.sh)" >&2; exit 1; }
+source configs/paths.sh
 mkdir -p "$OUT_DIR"
 
 # Paper settings are the script defaults: 5 kb SCALE observed contacts, partners with
