@@ -16,7 +16,7 @@ contact(e,p) is the observed Hi-C value (--norm, default SCALE) between the
 --resolution bins (default 5 kb) containing the element midpoints; missing -> 0.
 
 Optional modifiers (the variants used in the manuscript):
-  --max-candidate-tss-dist N  only count partners within N bp of g's TSS
+  --max-candidate-tss-dist N  only compute feature for e within N bp of g's TSS
   --max-partner-cand-dist N   only count partners within N bp of e
   --partners-any-gene         draw partners from every element predicted (score >=
                               --partner-threshold) for ANY gene, not only g
