@@ -1,0 +1,2 @@
+biosample	DHS	ATAC	H3K27ac	default_accessibility_feature	HiC_file	HiC_type	HiC_resolution	alt_TSS	alt_genes	model_dir
+K562_DNaseOnly_megamap	/path/to/ENCFF860XAE.bam			DHS	/path/to/tissues.hic	hic	5000	reference/RefSeqCurated.170308.bed.CollapsedGeneBounds.hg38.TSS500bp.bed	ABC/reference/hg38/CollapsedGeneBounds.hg38.bed	/path/to/models/dnaseOnly_megamap

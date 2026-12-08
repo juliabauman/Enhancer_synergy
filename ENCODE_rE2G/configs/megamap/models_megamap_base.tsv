@@ -1,0 +1,2 @@
+model	dataset	ABC_directory	feature_table	polynomial	override_params
+dnaseOnly_megamap	K562_DNaseOnly_megamap		/path/to/Enhancer_synergy/ENCODE_rE2G/configs/feature_tables/final_feature_set_DNase_hic.tsv	False	
