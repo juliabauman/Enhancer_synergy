@@ -6,7 +6,7 @@
 #   results/K562/Neighborhoods/EnhancerList.txt                        (K562_ENHANCER_LIST)
 
 # Input config
-ABC_BIOSAMPLES: "configs/config_biosamples_K562.tsv"
+ABC_BIOSAMPLES: "/path/to/Enhancer_synergy/ENCODE_rE2G/configs/config_biosamples_K562.tsv"  # full path: snakemake runs from the ENCODE_rE2G repo
 
 # Results directory
 results_dir: "results"

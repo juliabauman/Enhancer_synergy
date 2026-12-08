@@ -1,4 +1,4 @@
-# Edit with actual paths to inputs. Sourced by scripts/run_ee_features.sh.
+# Edit with actual paths to inputs. Sourced by run_ee_features.sh.
 
 # --- K562 (DNase + H3K27ac + intact Hi-C) ---------------------------------------
 # From an ENCODE-rE2G prediction run on K562 (packaged dhs_h3k27ac_intact_hic model):
