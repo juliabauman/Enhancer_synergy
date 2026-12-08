@@ -5,6 +5,7 @@ Analysis code for Bauman et al, including CRISPRi screens, power analyses, enhan
 - `Screen1/`
 - `Screen2/`
 - `MPRA/`
+- `ENCODE_rE2G/`: enhancer–enhancer contact features for ENCODE-rE2G (see `ENCODE_rE2G/README.md`)
 
 Large data files (pipeline outputs, matrices) are not in this repo; scripts take
 their locations as command-line flags (or a per-screen `config.yaml`). Small
