@@ -50,8 +50,17 @@ configs/external_features.example.tsv
 - A separate small environment for the E-E script:
   `conda env create -f envs/environment.yml && conda activate ee-contact`.
 
-In every config, replace `/path/to/` with real paths. Use full paths for files in this repo,
-because ENCODE-rE2G is run from its own directory.
+Clone this repo and ENCODE-rE2G into the same folder:
+
+```
+some_folder/
+├── ENCODE_rE2G/          # ENCODE-rE2G (run snakemake here)
+└── Enhancer_synergy/     # this repo
+```
+
+ENCODE-rE2G reads every path relative to its own folder, so the configs here point to each
+other as `../Enhancer_synergy/ENCODE_rE2G/configs/...`. If you put the repos elsewhere, change
+those paths. Replace the remaining `/path/to/` entries (input data) with real paths.
 
 ## Inputs (hg38)
 
@@ -67,7 +76,7 @@ because ENCODE-rE2G is run from its own directory.
 From the ENCODE_rE2G directory:
 
 ```bash
-snakemake -s workflow/Snakefile --configfile /path/to/configs/base_encode_e2g_config.yaml \
+snakemake -s workflow/Snakefile --configfile ../Enhancer_synergy/ENCODE_rE2G/configs/base_encode_e2g_config.yaml \
     --use-conda --cores <n> --resources mem_mb=60000
 ```
 
@@ -82,7 +91,7 @@ The megamap partners come from a DNase + megamap base model trained here, not a 
 1. Train it:
    ```bash
    snakemake -s workflow/Snakefile_training \
-       --configfile /path/to/configs/megamap/config_training_megamap_base.yaml --use-conda -j1
+       --configfile ../Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_training_megamap_base.yaml --use-conda -j1
    ```
 2. Make a model folder (the path in the `model_dir` column of
    `configs/megamap/config_biosamples_megamap_predict.tsv`) containing:
@@ -92,7 +101,7 @@ The megamap partners come from a DNase + megamap base model trained here, not a 
      but it only affects the thresholded output, which is not used here.
 3. Predict genome-wide:
    ```bash
-   snakemake -s workflow/Snakefile --configfile /path/to/configs/megamap/config_predict_megamap.yaml \
+   snakemake -s workflow/Snakefile --configfile ../Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_predict_megamap.yaml \
        --use-conda --cores <n> --resources mem_mb=60000
    ```
    Output: `results_megamap/K562_DNaseOnly_megamap/dnaseOnly_megamap/encode_e2g_predictions.tsv.gz`.
@@ -114,14 +123,14 @@ run took ~2.5 h and up to ~64 GB RAM; the megamap run took ~13 h.
 1. Edit `source_file` in `configs/external_features.example.tsv` to point at the step 3 outputs.
    `source_col` is the script's output column; `input_col` is the name the feature tables use.
 2. Add a column `external_features_config` to the biosample sheet (`config_biosamples_K562.tsv`,
-   or `megamap/config_biosamples_megamap.tsv`) with the full path to that file. For megamap,
+   or `megamap/config_biosamples_megamap.tsv`) with the path to that file (relative to the ENCODE_rE2G folder, as above). For megamap,
    use only the megamap row.
 3. Write a model sheet (format of ENCODE-rE2G's `config/config_models.tsv`) with one row per
    model, `feature_table` pointing at a table in `configs/feature_tables/`. For example:
    ```
    model	dataset	ABC_directory	feature_table	polynomial	override_params
-   dhs_h3k27ac_intact_hic	K562		/path/to/configs/feature_tables/final_feature_set_DNase_hic.tsv	False
-   dhs_h3k27ac_intact_hic_eeOBSsum_noProm_ptss5kb_md5000_bothMax100kb	K562		/path/to/configs/feature_tables/final_feature_set_DNase_hic_eeOBSsum_noProm_ptss5kb_md5000_bothMax100kb.tsv	False
+   dhs_h3k27ac_intact_hic	K562		../Enhancer_synergy/ENCODE_rE2G/configs/feature_tables/final_feature_set_DNase_hic.tsv	False
+   dhs_h3k27ac_intact_hic_eeOBSsum_noProm_ptss5kb_md5000_bothMax100kb	K562		../Enhancer_synergy/ENCODE_rE2G/configs/feature_tables/final_feature_set_DNase_hic_eeOBSsum_noProm_ptss5kb_md5000_bothMax100kb.tsv	False
    ```
 4. Run `workflow/Snakefile_training` with ENCODE-rE2G's `config/config_training.yaml`, setting
    `model_config` and `dataset_config` to these sheets.

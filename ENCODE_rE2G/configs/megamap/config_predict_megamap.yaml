@@ -6,7 +6,7 @@
 # Output used by ee_contact_features.py (MEGAMAP_PREDICTIONS):
 #   results_megamap/K562_DNaseOnly_megamap/dnaseOnly_megamap/encode_e2g_predictions.tsv.gz
 # Input config
-ABC_BIOSAMPLES: "/path/to/Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_biosamples_megamap_predict.tsv"
+ABC_BIOSAMPLES: "../Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_biosamples_megamap_predict.tsv"
 
 # Results directory
 results_dir: "results_megamap"

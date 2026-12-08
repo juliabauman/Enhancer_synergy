@@ -5,8 +5,8 @@
 # Output: results_megamap/K562_DNaseOnly_megamap/dnaseOnly_megamap/model/model_full.pkl
 
 # Input config
-model_config: "/path/to/Enhancer_synergy/ENCODE_rE2G/configs/megamap/models_megamap_base.tsv"
-dataset_config: "/path/to/Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_biosamples_megamap.tsv"
+model_config: "../Enhancer_synergy/ENCODE_rE2G/configs/megamap/models_megamap_base.tsv"
+dataset_config: "../Enhancer_synergy/ENCODE_rE2G/configs/megamap/config_biosamples_megamap.tsv"
 run_feature_analysis: False
 
 # Output directory
