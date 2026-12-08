@@ -16,14 +16,8 @@
 # One-time setup, from Screen1/snakemake/:
 #   - git clone https://github.com/juliabauman/split-tap.git   (anywhere)
 #     conda env create -f split-tap/environment.yml            (env "split-tap"; also needs snakemake)
-#     split-pipe v1.1.1 must be installed in that env (request from Parse support)
 #   - cp Screen1_snakemake_config.yaml config.yaml, then set data_dir, output_dir, genome_dir
-#
-# Run, from Screen1/snakemake/:
-#   sbatch run_snakemake.sh /path/to/split-tap          # add -n as a 2nd arg for a dry run
-#
-# All rules run inside this one job (snakemake --cores = allocated CPUs). STAR and the
-# pipeline's rules load Sherlock modules (ml star, ml samtools, ...).
+
 
 set -euo pipefail
 
@@ -45,8 +39,6 @@ if [[ ! -f $STAR_INDEX/SA ]]; then
         echo "ERROR: $REF/cDNA_REF.gtf is not 9 tab-separated columns per line" >&2; exit 1
     fi
 
-    ml purge
-    ml biology star/2.7.10b
     mkdir -p $STAR_INDEX
 
     # --genomeSAindexNbases 5 = min(14, log2(5892)/2 - 1) for this 5,892 bp reference
@@ -64,14 +56,11 @@ if [[ ! -f $STAR_INDEX/SA ]]; then
 
     echo "=== GTF parse check (expect 30 transcripts / 30 exons) ==="
     grep -A2 'found:' $STAR_INDEX/Log.out
-    ml purge
 else
     echo "Using existing STAR index: $STAR_INDEX"
 fi
 
 ## 2. split-tap pipeline
-ml R   # create_knee_plot.R
-
 source "$(conda info --base)/etc/profile.d/conda.sh"
 conda activate split-tap
 
