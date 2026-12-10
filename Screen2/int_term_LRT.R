@@ -15,7 +15,6 @@ DEFAULTS <- list(
   calib_min        = 30L
 )
 TRNA_TAGS <- c("Ala","Gln","Pro")
-BAD_GENES <- c()
 BUILTIN_GENE_MAP <- NULL
 CTRL_RE <- "^safeTarg"
 BATCH_COVARS <- c("sublib", "bio_rep")
@@ -509,7 +508,6 @@ run_synergy_collapsed <- function(indir, gene_map_path = NULL, out = NULL, match
   for (G in target_genes) {
     ensg <- sym2ensg(G)
     if (is.null(ensg) || !(ensg %in% P$genes)) { message("  [skip] ", G, ": no ENSG in panel"); next }
-    if (ensg %in% BAD_GENES) { message("  [skip] ", G, ": bad gene"); next }
     res <- tryCatch(analyze_gene(P, EP, cfg, G, ensg),
                     error = function(e) { message("  [error] ", G, ": ", conditionMessage(e)); NULL })
     if (is.null(res)) next

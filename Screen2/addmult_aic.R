@@ -181,7 +181,6 @@ run_addmult_aic <- function(indir, gene_map_path = NULL, out = NULL,
   for (G in target_genes) {
     ensg <- sym2ensg(G)
     if (is.null(ensg) || !(ensg %in% P$genes)) { message("  [skip] ", G, ": no ENSG in panel"); next }
-    if (ensg %in% BAD_GENES) { message("  [skip] ", G, ": bad gene"); next }
     message("=== Gene: ", G, " (", ensg, ")")
     acc[[G]] <- tryCatch(gene_pair_aic(P, EP, cfg, G, ensg),
                          error = function(e) { message("  [error] ", G, ": ", conditionMessage(e)); NULL })
