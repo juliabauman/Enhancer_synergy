@@ -22,10 +22,7 @@ ENH_MARKER <- "_enh"
 
 # Distance-matched control (DMC) sites are named <gene>_enhN_L / _R: a site at
 # roughly the same distance from enhancer N as its pair partner, targeted only to
-# check for CRISPRi spreading. They contain ENH_MARKER but are NOT enhancers, so
-# they are never paired/tested for interactions. They stay cis elements of their
-# gene, so cells carrying them are still excluded from that gene's control and
-# single/dual sets, and their single effects are still reported (type "dmc").
+# check for CRISPRi spreading
 DMC_RE <- "_enh[0-9]+_[LR]$"
 # PRKCB_enh3_R is NOT a valid DMC: it lies BETWEEN PRKCB enh3 and enh4 (~5 kb
 # apart), ~1 kb from enh3, so it is expected to affect enh3/PRKCB directly.
@@ -146,7 +143,7 @@ nt_group_presence <- function(P, nt_set, thr) rows_present(P, unique(unlist(P$nt
 pct   <- function(b)      100 * (exp(b) - 1)        # log fold-change -> % change
 pctse <- function(b, se)  100 * exp(b) * se         # delta-method SE in % space
 
-NB_COVARS <- c("sublib", "bio_rep", "ngp")
+NB_COVARS <- c("sublib", "bio_rep", "ngp") #ngp=n guide pairs
 # Library size enters as an offset (coefficient fixed at 1): log(sf), where sf =
 # the cell's UMIs excluding the response gene. Data frames carry lsf = log(sf + 1)
 # and rows with sf == 0 are dropped, so log(expm1(lsf)) = log(sf).
@@ -278,9 +275,6 @@ nb_interaction_sets <- function(P, cfg, ri, cD, cA, cB, c0, excl, alpha) {
     list(p = rg$p_lrt), cs[c("n_ctrl", "n_only_A", "n_only_B", "n_dual", "n_ambig_dropped")])
 }
 
-# Control cells for gene G: guide+ cells carrying no cis construct for G
-# (anycis = any of G's elements present at >= threshold UMIs). Cells targeting
-# other genes' enhancers are included as controls.
 control_cells <- function(EP, has_guide, anycis) has_guide & !anycis
 cis_present  <- function(EP, gene2elems, G) { e <- gene2elems[[G]]; if (length(e) == 0) rep(FALSE, ncol(EP)) else colSums(EP[e, , drop = FALSE]) > 0 }
 other_cis    <- function(EP, gene2elems, G, keepers) { e <- setdiff(gene2elems[[G]], keepers); if (length(e) == 0) rep(FALSE, ncol(EP)) else colSums(EP[e, , drop = FALSE]) > 0 }
