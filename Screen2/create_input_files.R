@@ -71,7 +71,13 @@ get_config <- function() {
     cell_thresh = NA_integer_,
     
     # Sublibs to drop entirely (set after viewing per-SL knee plots)
-    bad_sls = character(0)
+    bad_sls = character(0),
+
+    # MYC-targeting cells are dropped from the matrix: the MYC sub-library was
+    # cultured separately but pooled with the main library before split-pool barcoding;
+    # drop any cell assignable to a MYC guide pair at >= myc_drop_min_umi UMIs (same as assg threhsold)
+    myc_guide_pattern = "MYC",
+    myc_drop_min_umi  = 3L
   )
   
   cfg
@@ -426,6 +432,14 @@ main <- function(cfg) {
   
   # Only keep cells that have at least one gRNA pair detected
   cells_above_knee_wGuide <- unique(guides$cell)
+
+  # Drop MYC-targeting cells (see get_config()); list written for provenance
+  myc_hit   <- grepl(cfg$myc_guide_pattern, guides$gene) & guides$count >= cfg$myc_drop_min_umi
+  myc_cells <- unique(guides$cell[myc_hit])
+  message("# dropping ", length(myc_cells), " of ", length(cells_above_knee_wGuide),
+          " guide+ cells carrying a MYC guide pair at >= ", cfg$myc_drop_min_umi, " UMI")
+  cells_above_knee_wGuide <- setdiff(cells_above_knee_wGuide, myc_cells)
+  writeLines(myc_cells, file.path(cfg$output_dir, "dropped_MYC_cells.txt"))
   
   # ---- Write input files -----------------
   write_input_files(input_file, cfg$output_dir, cells_above_knee_wGuide, gene_to_ensembl)
@@ -436,7 +450,7 @@ main <- function(cfg) {
   sl_df <- assign_from_barcode(barcodes_file, sublib_map, cfg$sublib_bc_field)
   br_df <- assign_from_barcode(barcodes_file, biorep_map, cfg$rt_bc_field)
   # tRNA covariate: look each cell's full barcode up in the assignment table.
-  # Cells with no tRNA call get NA (QC-only column, not the main analysis).
+  # Cells with no tRNA call get NA (QC-only column, not part of main analysis).
   trna_map <- setNames(trnas$tRNA, trnas$cell)
   extra_covariates <- data.frame(bio_rep = br_df$label,
                                  sublib  = sl_df$label,

@@ -147,11 +147,15 @@ nt_group_presence <- function(P, nt_set, thr) rows_present(P, unique(unlist(P$nt
 pct   <- function(b)      100 * (exp(b) - 1)        # log fold-change -> % change
 pctse <- function(b, se)  100 * exp(b) * se         # delta-method SE in % space
 
-NB_COVARS <- c("sublib", "bio_rep", "lsf", "ngp")
+NB_COVARS <- c("sublib", "bio_rep", "ngp")
+# Library size enters as an offset (coefficient fixed at 1): log(sf), where sf =
+# the cell's UMIs excluding the response gene. Data frames carry lsf = log(sf + 1)
+# and rows with sf == 0 are dropped, so log(expm1(lsf)) = log(sf).
+LSF_OFFSET_TERM <- "offset(log(expm1(lsf)))"
 
-# Model formula: fixed core term (e.g. "trt", "enhA*enhB", "enhA + enhB") + covars
+# Model formula: fixed core term (e.g. "trt", "enhA*enhB", "enhA + enhB") + covars + offset
 nb_formula <- function(d, core) {
-  as.formula(paste("y ~", paste(c(core, NB_COVARS), collapse = " + ")))
+  as.formula(paste("y ~", paste(c(core, NB_COVARS, LSF_OFFSET_TERM), collapse = " + ")))
 }
 
 # NB GLM def
@@ -216,7 +220,7 @@ disp_design <- function(P, ri, anycis) {
   sf <- P$tot - P$GE[ri, ]
   d <- data.frame(y = as.integer(P$GE[ri, ]), cis = as.integer(anycis), lsf = log(sf + 1), ngp = P$npairs)
   for (bc in BATCH_COVARS) if (!is.null(P$cov[[bc]])) d[[bc]] <- factor(P$cov[[bc]])
-  keep <- c("cis", "lsf", BATCH_COVARS, "ngp")
+  keep <- c("cis", BATCH_COVARS, "ngp", LSF_OFFSET_TERM)
   list(d = d[sf > 0, , drop = FALSE], formula = as.formula(paste("y ~", paste(keep, collapse = " + "))))
 }
 
@@ -275,6 +279,10 @@ nb_interaction_sets <- function(P, cfg, ri, cD, cA, cB, c0, excl, alpha) {
     list(p = rg$p_lrt), cs[c("n_ctrl", "n_only_A", "n_only_B", "n_dual", "n_ambig_dropped")])
 }
 
+# Control cells for gene G: guide+ cells carrying no cis construct for G
+# (anycis = any of G's elements present at >= threshold UMIs). Cells targeting
+# other genes' enhancers are included as controls.
+control_cells <- function(EP, has_guide, anycis) has_guide & !anycis
 cis_present  <- function(EP, gene2elems, G) { e <- gene2elems[[G]]; if (length(e) == 0) rep(FALSE, ncol(EP)) else colSums(EP[e, , drop = FALSE]) > 0 }
 other_cis    <- function(EP, gene2elems, G, keepers) { e <- setdiff(gene2elems[[G]], keepers); if (length(e) == 0) rep(FALSE, ncol(EP)) else colSums(EP[e, , drop = FALSE]) > 0 }
 gene_present <- function(EP, gene2elems, Gx) { e <- gene2elems[[Gx]]; if (is.null(e) || length(e) == 0) rep(FALSE, ncol(EP)) else colSums(EP[e, , drop = FALSE]) > 0 }
@@ -289,7 +297,7 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
   set.seed(0)
   anycis <- cis_present(EP, P$gene2elems, G)
   has_guide <- P$npairs > 0
-  noG <- !anycis & has_guide
+  noG <- control_cells(EP, has_guide, anycis)
   alpha <- estimate_dispersion(P, ri, anycis, cfg)
   
   elem_single_present  <- function(E) rows_present(P, P$elem_single_rows[[E]], thr)
@@ -315,21 +323,23 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
   enh_targets <- list(); cal <- list(); ntcal <- list(); duals <- list()
   results <- list(); guidepairs <- list()
 
-  if (!by_guide) {
-    # ---- element-level single effects (E + safeTarg constructs vs controls)
-    elem_eff <- list()
-    for (E in all_cis) {
-      rows <- P$elem_single_rows[[E]]; if (is.null(rows) || length(rows) == 0) next
-      cT <- rows_present(P, rows, thr); excl <- other_cis(EP, P$gene2elems, G, E)
-      eff <- nb_single_sets(P, cfg, ri, cT, noG, excl, alpha); elem_eff[[E]] <- eff
-      enh_targets[[E]] <- data.frame(pool = P$pool, gene = G, response = resp_ensg, element = E,
-                                     type = elem_type(E), n_single_constructs = length(unique(rows)),
-                                     n_trt = eff$n_trt, n_ctrl = eff$n_ctrl,
-                                     log_fc = round(eff$b, 4), se_log = round(eff$se, 4),
-                                     pct_change = round(pct(eff$b), 2), se_pct = round(pctse(eff$b, eff$se), 2),
-                                     p_value = eff$p, stringsAsFactors = FALSE)
-    }
+  # ---- element-level single effects (E + safeTarg constructs vs controls).
+  # Computed in both modes: guide mode needs them for the enhancer filter that
+  # defines the synergy BH family (see run_synergy_collapsed()).
+  elem_eff <- list()
+  for (E in all_cis) {
+    rows <- P$elem_single_rows[[E]]; if (is.null(rows) || length(rows) == 0) next
+    cT <- rows_present(P, rows, thr); excl <- other_cis(EP, P$gene2elems, G, E)
+    eff <- nb_single_sets(P, cfg, ri, cT, noG, excl, alpha); elem_eff[[E]] <- eff
+    enh_targets[[E]] <- data.frame(pool = P$pool, gene = G, response = resp_ensg, element = E,
+                                   type = elem_type(E), n_single_constructs = length(unique(rows)),
+                                   n_trt = eff$n_trt, n_ctrl = eff$n_ctrl,
+                                   log_fc = round(eff$b, 4), se_log = round(eff$se, 4),
+                                   pct_change = round(pct(eff$b), 2), se_pct = round(pctse(eff$b, eff$se), 2),
+                                   p_value = eff$p, stringsAsFactors = FALSE)
+  }
 
+  if (!by_guide) {
     # ---- calibration checks: trans perturbations (other genes' elements) vs controls
     trans_elems <- setdiff(P$all_elems, all_cis)
     if (length(trans_elems)) {
@@ -449,6 +459,9 @@ ALL_FN    <- c(results="all_genes_synergy_results.csv", guidepairs="all_genes_gu
                enh_targets="all_genes_enhancer_target_effects.csv", duals="all_genes_dual_vs_single.csv",
                calib="all_genes_trans_calibration.csv", ntcal="all_genes_ntvnt_calibration.csv")
 PADJ_COL  <- c(results="p_value", guidepairs="p_lrt", enh_targets="p_value")
+# Enhancer filter defining the synergy BH family (same as plots.R sig_enhancers)
+ENH_FILTER_FDR        <- 0.05
+ENH_FILTER_MIN_KD_PCT <- 2
 
 run_synergy_collapsed <- function(indir, gene_map_path = NULL, out = NULL, match_level = NULL,
                                   skip_genes = character(0)) {
@@ -502,14 +515,35 @@ run_synergy_collapsed <- function(indir, gene_map_path = NULL, out = NULL, match
     if (is.null(res)) next
     for (nm in ACC_NAMES) if (!is.null(res[[nm]])) acc[[nm]][[G]] <- res[[nm]]
   }
+  dfs <- list()
   for (nm in ACC_NAMES) if (length(acc[[nm]])) {
     df <- tryCatch(do.call(rbind, acc[[nm]]), error = function(e) { message("  [combine-fail] ", nm, ": ", conditionMessage(e)); NULL })
     if (is.null(df)) next
     rownames(df) <- NULL
     if (nm %in% names(PADJ_COL)) df$p_adj_BH <- p.adjust(df[[PADJ_COL[nm]]], method = "BH")
-    if (safe_write(df, file.path(base_out, ALL_FN[nm]))) message("Wrote ", ALL_FN[nm], " (", nrow(df), " rows)")
-    if (nm == "results") print(df[, c("gene","enhA","enhB","n_guidepairs","interaction","se","p_value","p_adj_BH")],
-                               row.names = FALSE)
+    dfs[[nm]] <- df
+  }
+
+  # Synergy BH family restricted to pairs whose two enhancers both pass the
+  # single-effect filter (enhancer-only BH < ENH_FILTER_FDR and knockdown of at
+  # least ENH_FILTER_MIN_KD_PCT %). p_adj_BH (all enh x enh pairs) is kept alongside.
+  if (!is.null(dfs$results) && !is.null(dfs$enh_targets)) {
+    et   <- dfs$enh_targets[dfs$enh_targets$type == "enhancer", , drop = FALSE]
+    q    <- p.adjust(et$p_value, method = "BH")
+    pass <- et$element[q < ENH_FILTER_FDR & et$pct_change < -ENH_FILTER_MIN_KD_PCT]
+    r <- dfs$results
+    r$passes_enh_filter <- r$enhA %in% pass & r$enhB %in% pass
+    r$p_adj_BH_filtered <- NA_real_
+    r$p_adj_BH_filtered[r$passes_enh_filter] <- p.adjust(r$p_value[r$passes_enh_filter], method = "BH")
+    dfs$results <- r
+    message("Enhancer filter: ", length(pass), " passing enhancers; ", sum(r$passes_enh_filter), " of ",
+            nrow(r), " enh x enh pairs in the filtered BH family")
+  }
+
+  for (nm in names(dfs)) {
+    if (safe_write(dfs[[nm]], file.path(base_out, ALL_FN[nm]))) message("Wrote ", ALL_FN[nm], " (", nrow(dfs[[nm]]), " rows)")
+    if (nm == "results") print(dfs[[nm]][, intersect(c("gene","enhA","enhB","n_guidepairs","interaction","se","p_value",
+                                                       "p_adj_BH","p_adj_BH_filtered"), names(dfs[[nm]]))], row.names = FALSE)
   }
   invisible(acc)
 }

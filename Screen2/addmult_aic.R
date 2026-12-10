@@ -102,7 +102,7 @@ gene_pair_aic <- function(P, EP, cfg, G, resp_ensg) {
   all_cis   <- sort(P$gene2elems[[G]])
   anycis    <- cis_present(EP, P$gene2elems, G)
   has_guide <- P$npairs > 0
-  noG <- !anycis & has_guide
+  noG <- control_cells(EP, has_guide, anycis)
   guide_single_present <- function(g) rows_present(P, P$guide_single_rows[[g]], thr)
 
   # enumerate cis dual constructs (two ENH halves, both cis, distinct, both enhancers)

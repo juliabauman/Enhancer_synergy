@@ -24,34 +24,34 @@ Rscript $SCRIPT_DIR/int_term_LRT.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/target_level \
-  --match-level element --skip-genes PIM1 #gene not captured, leave out of analysis
+  --match-level element --skip-genes PIM1,MYC # PIM1 not captured; MYC cells are dropped from the matrix
 
 # Guide level enhancer & interactions analysis: Used for main synergy results
 Rscript $SCRIPT_DIR/int_term_LRT.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/guide_level \
-  --match-level guide --skip-genes PIM1
+  --match-level guide --skip-genes PIM1,MYC
 
 # Observed vs additive/multiplicative expectations (element and guide level)
 Rscript $SCRIPT_DIR/obs_vs_expected.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/obs_vs_expected \
-  --match-level element --skip-genes PIM1
+  --match-level element --skip-genes PIM1,MYC
 
 Rscript $SCRIPT_DIR/obs_vs_expected.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/obs_vs_expected/guide_level \
-  --match-level guide --skip-genes PIM1
+  --match-level guide --skip-genes PIM1,MYC
 
 # Guide-level additive-vs-multiplicative AIC
 Rscript $SCRIPT_DIR/addmult_aic.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/AIC/guide_level \
-  --skip-genes PIM1
+  --skip-genes PIM1,MYC
 
 # Supp. plots - observed v expected under add/mult
 
