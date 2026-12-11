@@ -20,6 +20,15 @@ CTRL_RE <- "^safeTarg"
 BATCH_COVARS <- c("sublib", "bio_rep")
 ENH_MARKER <- "_enh"
 
+# ---- Observed-vs-expected output (ON by default; --no-obs-vs-expected turns it off)
+# Writes the observed-vs-expected tables to --ove-out DIR (default <out>/obs_vs_expected):
+#   fold changes for A, B and the dual, the multiplicative / additive expectations and
+#   log(obs/expected) with delta-method SEs. Computed from the same joint enhA*enhB fit
+#   the LRT uses (guide mode), or the identical joint fit on the element-pair cells
+#   (element mode). Replaces the former obs_vs_expected.R (same output, byte-identical).
+OBS_VS_EXPECTED <- TRUE
+OVE_OUT <- NULL
+
 # Distance-matched control (DMC) sites are named <gene>_enhN_L / _R: a site at
 # roughly the same distance from enhancer N as its pair partner, targeted only to
 # check for CRISPRi spreading
@@ -199,7 +208,98 @@ lrt_interaction <- function(d, alpha) {
 
   list(beta_A = b1, beta_B = b2, interaction = bi, se = se_i,
        p_lrt = p_lrt, lrt_stat = lrt_stat, p_wald = cs["enhA:enhB", pc],
-       ci_lo = ci[1], ci_hi = ci[2])
+       ci_lo = ci[1], ci_hi = ci[2],
+       fit_full = fit_full)
+}
+
+# ---- observed vs expected for add & mult
+obs_vs_expected_from_fit <- function(fit) {
+  if (is.null(fit)) return(NULL)
+  cs <- coef(summary(fit))
+  trm <- c("enhA", "enhB", "enhA:enhB")
+  if (!all(trm %in% rownames(cs))) return(NULL)
+  V <- tryCatch(vcov(fit)[trm, trm, drop = FALSE], error = function(e) NULL)
+  if (is.null(V) || !all(is.finite(V))) return(NULL)
+
+  bA <- cs["enhA", "Estimate"]; bB <- cs["enhB", "Estimate"]; bI <- cs["enhA:enhB", "Estimate"]
+  dm <- function(g) sqrt(max(drop(t(g) %*% V %*% g), 0))   # delta-method SE over (bA, bB, bI)
+
+  fA    <- exp(bA)           
+  fB    <- exp(bB)
+  f_obs <- exp(bA + bB + bI)
+  f_mult <- exp(bA + bB)
+  f_add <- fA + fB - 1
+  add_ok <- is.finite(f_add) && f_add > 0
+
+  se_bI  <- cs["enhA:enhB", "Std. Error"]
+  r_add  <- if (add_ok) (bA + bB + bI) - log(f_add) else NA_real_
+  se_r_add <- if (add_ok) dm(c(1 - fA / f_add, 1 - fB / f_add, 1)) else NA_real_
+
+  list(beta_A = bA, se_A = cs["enhA", "Std. Error"],
+       beta_B = bB, se_B = cs["enhB", "Std. Error"],
+       beta_int = bI, se_int = se_bI,
+       fc_A = fA, fc_A_se = fA * dm(c(1, 0, 0)), fc_B = fB, fc_B_se = fB * dm(c(0, 1, 0)),
+       fc_obs = f_obs, fc_obs_se = f_obs * dm(c(1, 1, 1)),
+       fc_exp_mult = f_mult, fc_exp_mult_se = f_mult * dm(c(1, 1, 0)),
+       fc_exp_add = if (add_ok) f_add else NA_real_, fc_exp_add_se = if (add_ok) dm(c(fA, fB, 0)) else NA_real_,
+       log_ratio_mult = bI, log_ratio_mult_se = se_bI, p_mult = 2 * pnorm(-abs(bI / se_bI)),
+       log_ratio_add = r_add, log_ratio_add_se = se_r_add,
+       p_add = if (add_ok && is.finite(se_r_add) && se_r_add > 0) 2 * pnorm(-abs(r_add / se_r_add)) else NA_real_,
+       add_exp_valid = add_ok)
+}
+
+# One observed-vs-expected output row (same columns, order and rounding as the former obs_vs_expected.R)
+obs_vs_expected_row <- function(P, G, resp_ensg, cfg, A, B, cs, alpha, a, gA = NULL, gB = NULL) {
+  by_guide <- identical(cfg$match_level, "guide")
+  closer <- if (isTRUE(a$add_exp_valid) && is.finite(a$log_ratio_add))
+              ifelse(abs(a$log_ratio_add) < abs(a$log_ratio_mult), "additive", "multiplicative") else NA_character_
+  row <- data.frame(
+    pool = P$pool, gene = G, response = resp_ensg, kind = "enh_x_enh", enhA = A, enhB = B,
+    match_level = cfg$match_level,
+    n_ctrl = cs$n_ctrl, n_only_A = cs$n_only_A, n_only_B = cs$n_only_B, n_dual = cs$n_dual,
+    n_ambig_dropped = cs$n_ambig_dropped, alpha = round(alpha, 4),
+    beta_A = round(a$beta_A, 5), se_A = round(a$se_A, 5),
+    beta_B = round(a$beta_B, 5), se_B = round(a$se_B, 5),
+    beta_int = round(a$beta_int, 5), se_int = round(a$se_int, 5),
+    fc_A = round(a$fc_A, 5), fc_A_se = round(a$fc_A_se, 5),
+    fc_B = round(a$fc_B, 5), fc_B_se = round(a$fc_B_se, 5),
+    fc_obs = round(a$fc_obs, 5), fc_obs_se = round(a$fc_obs_se, 5),
+    fc_exp_mult = round(a$fc_exp_mult, 5), fc_exp_mult_se = round(a$fc_exp_mult_se, 5),
+    fc_exp_add = round(a$fc_exp_add, 5), fc_exp_add_se = round(a$fc_exp_add_se, 5),
+    pct_A = round(100 * (a$fc_A - 1), 3), pct_B = round(100 * (a$fc_B - 1), 3),
+    pct_obs = round(100 * (a$fc_obs - 1), 3), pct_obs_se = round(100 * a$fc_obs_se, 3),
+    pct_exp_mult = round(100 * (a$fc_exp_mult - 1), 3), pct_exp_mult_se = round(100 * a$fc_exp_mult_se, 3),
+    pct_exp_add = round(100 * (a$fc_exp_add - 1), 3), pct_exp_add_se = round(100 * a$fc_exp_add_se, 3),
+    log_ratio_mult = round(a$log_ratio_mult, 5), log_ratio_mult_se = round(a$log_ratio_mult_se, 5),
+    p_mult = a$p_mult,
+    log_ratio_add = round(a$log_ratio_add, 5), log_ratio_add_se = round(a$log_ratio_add_se, 5),
+    p_add = a$p_add,
+    add_exp_valid = a$add_exp_valid, model_closer = closer,
+    stringsAsFactors = FALSE)
+  if (by_guide) row <- cbind(row[, 1:6], guideA = gA, guideB = gB, row[, 7:ncol(row)], stringsAsFactors = FALSE)
+  row
+}
+
+# gRNA pair departures combined into element pairs
+rollup_guidepair_obsexp <- function(df) {
+  key <- paste(df$pool, df$gene, df$response, df$enhA, df$enhB, sep = "\r")
+  out <- lapply(split(seq_len(nrow(df)), key), function(ix) {
+    g <- df[ix, ]
+    mm <- ivw_meta(g$log_ratio_mult, g$log_ratio_mult_se)
+    ma <- ivw_meta(g$log_ratio_add,  g$log_ratio_add_se)
+    wmean <- function(v, se) { ok <- is.finite(v) & is.finite(se) & se > 0
+                               if (!any(ok)) NA_real_ else sum(v[ok] / se[ok]^2) / sum(1 / se[ok]^2) }
+    data.frame(pool = g$pool[1], gene = g$gene[1], response = g$response[1], kind = g$kind[1],
+               enhA = g$enhA[1], enhB = g$enhB[1], n_guidepairs = nrow(g),
+               fc_obs = round(wmean(g$fc_obs, g$fc_obs_se), 5),
+               fc_exp_mult = round(wmean(g$fc_exp_mult, g$fc_exp_mult_se), 5),
+               fc_exp_add = round(wmean(g$fc_exp_add, g$fc_exp_add_se), 5),
+               log_ratio_mult = round(mm$est, 5), log_ratio_mult_se = round(mm$se, 5), p_mult = mm$p,
+               log_ratio_add = round(ma$est, 5), log_ratio_add_se = round(ma$se, 5), p_add = ma$p,
+               n_add_valid = sum(g$add_exp_valid, na.rm = TRUE), stringsAsFactors = FALSE)
+  })
+  res <- do.call(rbind, out); rownames(res) <- NULL
+  res[order(res$pool, res$gene, res$enhA, res$enhB), ]
 }
 
 make_df <- function(P, ri, cols, keep) {
@@ -271,7 +371,8 @@ nb_interaction_sets <- function(P, cfg, ri, cD, cA, cB, c0, excl, alpha) {
   # LRT of the enhA:enhB interaction: NB GLM (log link) with vs. without the interaction term
   rg <- lrt_interaction(cs$d, alpha)
   if (is.null(rg)) return(NULL)
-  c(rg[c("beta_A", "beta_B", "interaction", "se", "lrt_stat", "p_wald", "ci_lo", "ci_hi")],
+  c(rg[c("beta_A", "beta_B", "interaction", "se", "lrt_stat", "p_wald", "ci_lo", "ci_hi",
+         "fit_full")],
     list(p = rg$p_lrt), cs[c("n_ctrl", "n_only_A", "n_only_B", "n_dual", "n_ambig_dropped")])
 }
 
@@ -314,7 +415,17 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
   
   by_guide <- identical(cfg$match_level, "guide")
   enh_targets <- list(); cal <- list(); ntcal <- list(); duals <- list()
-  results <- list(); guidepairs <- list()
+  results <- list(); guidepairs <- list(); ove <- list()
+  # obs-vs-expected row for one pair; never lets a failure here drop the LRT results
+  add_ove <- function(key, fit, cs, A, B, alpha_used, gA = NULL, gB = NULL) {
+    if (!OBS_VS_EXPECTED) return(invisible())
+    r <- tryCatch({
+      a <- obs_vs_expected_from_fit(fit)
+      if (is.null(a)) NULL else obs_vs_expected_row(P, G, resp_ensg, cfg, A, B, cs, alpha_used, a, gA, gB)
+    }, error = function(e) { message("  [ove-error] ", key, ": ", conditionMessage(e)); NULL })
+    if (!is.null(r)) ove[[key]] <<- r
+    invisible()
+  }
 
   # ---- element-level single effects (E + safeTarg constructs vs controls).
   # Computed in both modes: guide mode needs them for the enhancer filter that
@@ -338,10 +449,8 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
     if (length(trans_elems)) {
       for (C in sample(trans_elems, min(length(trans_elems), cfg$n_calib_partners))) {
         Gc <- unname(P$elem2gene[C])
-        # treated = C + safeTarg single constructs (same definition as the cis single effects)
         srows <- P$elem_single_rows[[C]]; if (is.null(srows) || length(srows) == 0) next
         trt <- rows_present(P, srows, thr)
-        # controls = all guide-assigned cells with no C, no other element of C's gene, no cis element of G
         pert_Gc <- gene_present(EP, P$gene2elems, Gc)
         ctrl_ok <- !pert_Gc & !anycis & !trt & has_guide
         if (sum(ctrl_ok) < cfg$calib_min || sum(trt & !anycis) < cfg$calib_min) next
@@ -377,7 +486,12 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
       cD <- rows_present(P, unique(vapply(grp, function(x) x$row, 0)), thr)
       cA <- elem_single_present(A); cB <- elem_single_present(B); c0 <- noG
       excl <- other_cis(EP, P$gene2elems, G, c(A, B))
-      if (!passes_gates(interaction_cell_sets(P, cfg, ri, cD, cA, cB, c0, excl), cfg)) next
+      ics <- interaction_cell_sets(P, cfg, ri, cD, cA, cB, c0, excl)
+      if (!passes_gates(ics, cfg)) next
+      if (OBS_VS_EXPECTED) {
+        jf <- tryCatch(fit_nb(ics$d, "enhA*enhB", 1 / alpha), error = function(e) NULL)
+        add_ove(pkey, jf, ics, A, B, alpha)
+      }
       sA <- if (!is.null(elem_eff[[A]])) elem_eff[[A]] else list(b = NA, se = NA)
       sB <- if (!is.null(elem_eff[[B]])) elem_eff[[B]] else list(b = NA, se = NA)
       dEff <- nb_single_sets(P, cfg, ri, cD, c0, excl, alpha)
@@ -421,6 +535,7 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
                                        lrt_stat = round(rg$lrt_stat, 3), p_lrt = rg$p, p_wald = rg$p_wald,
                                        ci_lo = round(rg$ci_lo, 3), ci_hi = round(rg$ci_hi, 3),
                                        stringsAsFactors = FALSE)
+      add_ove(gkey, rg$fit_full, rg, eA, eB, alpha, gA, gB)
       pkey <- paste(sort(c(eA, eB)), collapse = "||")
       pair_acc[[pkey]] <- c(pair_acc[[pkey]], list(list(est = rg$interaction, se = rg$se,
                                                         A = sort(c(eA, eB))[1], B = sort(c(eA, eB))[2])))
@@ -440,14 +555,14 @@ analyze_gene <- function(P, EP, cfg, G, resp_ensg) {
 
   bind <- function(x) if (length(x)) { df <- do.call(rbind, x); rownames(df) <- NULL; df } else NULL
   list(results = bind(results), guidepairs = bind(guidepairs), enh_targets = bind(enh_targets),
-       duals = bind(duals), calib = bind(cal), ntcal = bind(ntcal))
+       duals = bind(duals), calib = bind(cal), ntcal = bind(ntcal), ove = bind(ove))
 }
 
 
 # =========================== driver ========================================
 DEFAULT_OUT_SUBDIR <- "synergy_output_collapsed"
 # Output tables. Element mode writes enh_targets/duals/calib/ntcal; guide mode writes results/guidepairs.
-ACC_NAMES <- c("results","guidepairs","enh_targets","duals","calib","ntcal")
+ACC_NAMES <- c("results","guidepairs","enh_targets","duals","calib","ntcal","ove")
 ALL_FN    <- c(results="all_genes_synergy_results.csv", guidepairs="all_genes_guidepair_interactions.csv",
                enh_targets="all_genes_enhancer_target_effects.csv", duals="all_genes_dual_vs_single.csv",
                calib="all_genes_trans_calibration.csv", ntcal="all_genes_ntvnt_calibration.csv")
@@ -516,9 +631,7 @@ run_synergy_collapsed <- function(indir, gene_map_path = NULL, out = NULL, match
     dfs[[nm]] <- df
   }
 
-  # Synergy BH family restricted to pairs whose two enhancers both pass the
-  # single-effect filter (enhancer-only BH < ENH_FILTER_FDR and knockdown of at
-  # least ENH_FILTER_MIN_KD_PCT %). p_adj_BH (all enh x enh pairs) is kept alongside.
+  # BH correction
   if (!is.null(dfs$results) && !is.null(dfs$enh_targets)) {
     et   <- dfs$enh_targets[dfs$enh_targets$type == "enhancer", , drop = FALSE]
     q    <- p.adjust(et$p_value, method = "BH")
@@ -528,8 +641,22 @@ run_synergy_collapsed <- function(indir, gene_map_path = NULL, out = NULL, match
     r$p_adj_BH_filtered <- NA_real_
     r$p_adj_BH_filtered[r$passes_enh_filter] <- p.adjust(r$p_value[r$passes_enh_filter], method = "BH")
     dfs$results <- r
-    message("Enhancer filter: ", length(pass), " passing enhancers; ", sum(r$passes_enh_filter), " of ",
-            nrow(r), " enh x enh pairs in the filtered BH family")
+  }
+
+  # obs-vs-expected tables, same names / BH / roll-up as obs_vs_expected.R
+  if (!is.null(dfs$ove)) {
+    df <- dfs$ove; dfs$ove <- NULL
+    ove_out <- if (is.null(OVE_OUT)) file.path(base_out, "obs_vs_expected") else OVE_OUT
+    dir.create(ove_out, showWarnings = FALSE, recursive = TRUE)
+    by_guide <- identical(cfg$match_level, "guide")
+    df$p_mult_adj_BH <- p.adjust(df$p_mult, method = "BH")
+    df$p_add_adj_BH  <- p.adjust(df$p_add,  method = "BH")
+    fn <- file.path(ove_out, paste0(P$pool, if (by_guide) "_guidepair_obs_vs_expected.csv" else "_element_obs_vs_expected.csv"))
+    if (safe_write(df, fn)) message("Wrote ", fn, " (", nrow(df), " rows)")
+    if (by_guide) {
+      rfn <- file.path(ove_out, paste0(P$pool, "_element_obs_vs_expected_from_guidepairs.csv"))
+      if (safe_write(rollup_guidepair_obsexp(df), rfn)) message("Wrote ", rfn)
+    }
   }
 
   for (nm in names(dfs)) {
@@ -552,6 +679,9 @@ if (sys.nframe() == 0L && !interactive()) {
   skip <- skip[nzchar(skip)]
   ml <- getopt("--match-level"); if (isTRUE(ml)) ml <- NULL
   indir <- getopt("--indir"); if (is.null(indir)) stop("Provide --indir /path/to/pool")
+  OBS_VS_EXPECTED <- !isTRUE(getopt("--no-obs-vs-expected"))
+  OVE_OUT <- if (is.character(getopt("--ove-out"))) getopt("--ove-out") else NULL
+  message("Observed-vs-expected tables: ", if (OBS_VS_EXPECTED) "on" else "off (--no-obs-vs-expected)")
   run_synergy_collapsed(indir = indir, gene_map_path = getopt("--gene-map"), out = getopt("--out"),
                         match_level = ml, skip_genes = skip)
 }

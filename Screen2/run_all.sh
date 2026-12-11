@@ -19,32 +19,23 @@ Rscript $SCRIPT_DIR/create_input_files.R \
        --grna-targets-file $RUN_DIR/reference/grna_target_data_frame.csv \
        --cell-thresh 750000
 
-# Target level enhancer analysis: Used for single v dual perturbation effect size viz
+# Target level enhancer analysis: Used for single v dual perturbation effect size viz.
+# Also writes (default) the element-pair observed vs additive/multiplicative expectation table
 Rscript $SCRIPT_DIR/int_term_LRT.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/target_level \
-  --match-level element --skip-genes PIM1,MYC # PIM1 not captured; MYC cells are dropped from the matrix
+  --match-level element --skip-genes PIM1,MYC \
+  --ove-out $OUT/obs_vs_expected # PIM1 not captured; MYC cells are dropped from the matrix
 
-# Guide level enhancer & interactions analysis: Used for main synergy results
+# Guide level enhancer & interactions analysis: Used for main synergy results.
+# Also writes (default) the guide-pair obs vs expected table and its IVW roll-up to element pairs
 Rscript $SCRIPT_DIR/int_term_LRT.R \
   --indir $RUN_DIR/matrix_files \
   --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
   --out $OUT/guide_level \
-  --match-level guide --skip-genes PIM1,MYC
-
-# Observed vs additive/multiplicative expectations (element and guide level)
-Rscript $SCRIPT_DIR/obs_vs_expected.R \
-  --indir $RUN_DIR/matrix_files \
-  --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
-  --out $OUT/obs_vs_expected \
-  --match-level element --skip-genes PIM1,MYC
-
-Rscript $SCRIPT_DIR/obs_vs_expected.R \
-  --indir $RUN_DIR/matrix_files \
-  --gene-map $RUN_DIR/reference/gene_to_ensembl.RDS \
-  --out $OUT/obs_vs_expected/guide_level \
-  --match-level guide --skip-genes PIM1,MYC
+  --match-level guide --skip-genes PIM1,MYC \
+  --ove-out $OUT/obs_vs_expected/guide_level
 
 # Guide-level additive-vs-multiplicative AIC
 Rscript $SCRIPT_DIR/addmult_aic.R \
