@@ -5,8 +5,8 @@
   CRAN packages:
   | Package    | Version  | Used in |
   |------------|----------|---------|
-  | MASS       | 7.3-56   | int_term_LRT.R, addmult_aic.R, gene_dispersion_table.R |
-  | Matrix     | 1.5-0    | create_input_files.R, int_term_LRT.R, addmult_aic.R, gene_dispersion_table.R |
+  | MASS       | 7.3-56   | int_term_LRT.R, addmult_aic.R |
+  | Matrix     | 1.5-0    | create_input_files.R, int_term_LRT.R, addmult_aic.R |
   | data.table | 1.18.2.1 | create_input_files.R |
   | dplyr      | 1.2.0    | create_input_files.R, plots.R, power_simulations.R |
   | tidyr      | 1.3.1    | create_input_files.R, plots.R |
